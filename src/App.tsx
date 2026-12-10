@@ -5,12 +5,14 @@ import { Footer } from './components/Footer'
 import { LandingView } from './components/LandingView'
 import { LessonsView, type LessonsSectionMode } from './components/LessonsView'
 import { LoginModal } from './components/LoginModal'
+import { MaterialsView } from './components/MaterialsView'
 import { Navbar } from './components/Navbar'
 import { PracticeView, type PracticeMode } from './components/PracticeView'
 import { ProgressView } from './components/ProgressView'
 import { StudentsView } from './components/StudentsView'
 import type { TeachingLineId } from './data/catalog'
 import { useClassrooms } from './hooks/useClassrooms'
+import { useMaterials } from './hooks/useMaterials'
 import { useStudentProgress } from './hooks/useStudentProgress'
 import { useBookingConfig, useStudents } from './hooks/useStudents'
 import { loadSession, saveSession } from './services/authService'
@@ -22,6 +24,7 @@ export function App() {
     useStudents()
 
   const { groups, addGroup, removeGroup } = useClassrooms()
+  const { materials, addMaterial, removeMaterial } = useMaterials()
 
   const [session, setSession] = useState<AuthSession | null>(() => loadSession())
 
@@ -86,7 +89,7 @@ export function App() {
       handleOpenLogin('teacher')
       return
     }
-    if (tab === 'sala' && !session) {
+    if ((tab === 'sala' || tab === 'materiais') && !session) {
       handleOpenLogin('student')
       return
     }
@@ -183,7 +186,7 @@ export function App() {
 
   const handleLogout = () => {
     setSession(null)
-    if (activeTab === 'alunos' || activeTab === 'sala') {
+    if (activeTab === 'alunos' || activeTab === 'sala' || activeTab === 'materiais') {
       setActiveTab('inicio')
     }
     setInitialClassroomTarget(null)
@@ -261,6 +264,17 @@ export function App() {
             onUpdateStudentMeetingUrl={(studentId, url) =>
               updateStudent(studentId, { customMeetingUrl: url })
             }
+          />
+        )}
+
+        {activeTab === 'materiais' && (
+          <MaterialsView
+            session={session}
+            students={students}
+            materials={materials}
+            onAddMaterial={addMaterial}
+            onRemoveMaterial={removeMaterial}
+            onRequireLogin={handleOpenLogin}
           />
         )}
 

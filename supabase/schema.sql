@@ -59,3 +59,42 @@ create policy "Teacher can read all progress"
       where p.id = auth.uid() and p.role = 'teacher'
     )
   );
+
+-- Lesson Graphic Materials table (PDFs, images, Canva/Drive slides)
+create table if not exists public.lesson_materials (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text not null default '',
+  kind text not null check (kind in ('pdf', 'image', 'slides', 'link')) default 'pdf',
+  storage_path text,
+  external_url text,
+  student_id uuid references public.profiles(id) on delete cascade,
+  track_id text,
+  lesson_code text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.lesson_materials enable row level security;
+
+create policy "Teacher manages all lesson materials"
+  on public.lesson_materials for all
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role = 'teacher'
+    )
+  );
+
+create policy "Students view only their own or assigned track materials"
+  on public.lesson_materials for select
+  using (
+    student_id = auth.uid()
+    or (
+      student_id is null
+      and exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid()
+          and lesson_materials.track_id = any(p.assigned_track_ids)
+      )
+    )
+  );

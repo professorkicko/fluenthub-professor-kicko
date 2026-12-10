@@ -22,6 +22,9 @@ Plataforma web de ensino de inglês do **Professor Kicko**, organizada em trilha
   - Abertura de sala ao vivo **por aluno individual** ou **por turma**, com vídeo e áudio integrados via WebRTC (câmera, microfone, chat e compartilhamento de tela) ou link externo (Google Meet / Zoom).
   - **Quadro da Aula ao Vivo** ao lado do vídeo com anotações salvas por sala e acesso rápido às aulas/áudio da trilha.
   - Isolamento estrito: cada aluno acessa somente sua própria sala individual e as turmas em que está matriculado; o professor gerencia todas as salas e cria novas turmas.
+- **Materiais Gráficos das Aulas & Envio por WhatsApp**:
+  - Upload de PDFs, imagens e slides (armazenados no navegador via `IndexedDB`) ou vínculo de links do **Google Drive / Canva** por aluno, trilha ou código de aula (`GAS-02A`, `KDS-01`).
+  - Botão **Enviar no WhatsApp** em 1 clique com mensagem pronta para o aluno (e compartilhamento nativo de arquivo em dispositivos móveis) + isolamento estrito para cada aluno ver apenas seus próprios materiais.
 - **Agendamento integrado**: botão **Agendar aula** (no topo, hero, rodapé e nos cartões de alunos) que abre um modal para escolher objetivo, nível e horário e finaliza direto no WhatsApp ou link externo de agenda (Calendly/Cal.com/Google Agenda).
 - **Alunos & Turmas (Importar do ChatGPT)**: painel restrito ao professor salvo localmente (`localStorage` + backup/restauração JSON) com prompt pronto para exportar listas do ChatGPT e geração automática de códigos de acesso.
 - **Meu Progresso**: estimativa de prontidão CEFR, XP acumulado, aulas concluídas, flashcards dominados e controle de consistência semanal (7 dias) persistidos em `localStorage`.

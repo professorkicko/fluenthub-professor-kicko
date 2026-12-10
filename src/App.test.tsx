@@ -240,4 +240,59 @@ describe('FluentHub — Professor Kicko', () => {
     expect(screen.queryByText(/Turma Base Sólida/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Sala Individual · Andreza/i)).not.toBeInTheDocument()
   })
+
+  it('allows Teacher to publish graphic materials with WhatsApp sharing and isolates them per student', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // Login as Professor Kicko
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    // Go to Materiais and add a Google Drive/Canva visual material for Amanda
+    await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
+    await user.click(screen.getByRole('button', { name: /Adicionar material gráfico/i }))
+    await user.click(screen.getByRole('tab', { name: /Link do Google Drive \/ Canva/i }))
+
+    await user.type(
+      screen.getByLabelText(/Título do material/i),
+      'Slides Ilustrados — Kitchen Brigade',
+    )
+    await user.type(screen.getByLabelText(/Código da aula/i), 'GAS-02A')
+    await user.type(
+      screen.getByLabelText(/Link do material/i),
+      'https://www.canva.com/design/kitchen-brigade',
+    )
+    await user.selectOptions(screen.getByLabelText(/Aluno exclusivo/i), 'student-amanda')
+    await user.click(screen.getByRole('button', { name: /Salvar material/i }))
+
+    expect(screen.getByText('Slides Ilustrados — Kitchen Brigade')).toBeInTheDocument()
+    const waLink = screen.getByRole('link', { name: /Enviar no WhatsApp/i })
+    expect(waLink).toHaveAttribute('href', expect.stringContaining('https://wa.me/?text='))
+    expect(waLink).toHaveAttribute('href', expect.stringContaining('Amanda'))
+
+    // Logout and login as Amanda -> sees her material (and no upload button)
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'gastro2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
+    expect(screen.getByText('Slides Ilustrados — Kitchen Brigade')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Adicionar material gráfico/i }),
+    ).not.toBeInTheDocument()
+
+    // Logout and login as Andreza -> must NOT see Amanda's material
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'andreza')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'reallife2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
+    expect(screen.queryByText('Slides Ilustrados — Kitchen Brigade')).not.toBeInTheDocument()
+  })
 })

@@ -6,7 +6,26 @@ export type StudentStatus = 'ativo' | 'trial' | 'pausa'
 
 export type UserRole = 'teacher' | 'student'
 
-export type NavigationTab = 'inicio' | 'aulas' | 'pratica' | 'sala' | 'alunos' | 'progresso'
+export type NavigationTab =
+  'inicio' | 'aulas' | 'pratica' | 'sala' | 'materiais' | 'alunos' | 'progresso'
+
+export type MaterialKind = 'pdf' | 'image' | 'slides' | 'link'
+
+export interface LessonMaterial {
+  id: string
+  title: string
+  description: string
+  kind: MaterialKind
+  storageType: 'local-file' | 'external-url'
+  externalUrl?: string
+  fileName?: string
+  fileSizeBytes?: number
+  mimeType?: string
+  studentId?: string
+  trackId?: string
+  lessonCode?: string
+  createdAt: string
+}
 
 export type ClassroomProvider = 'jitsi' | 'google-meet'
 
