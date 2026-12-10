@@ -12,6 +12,8 @@ Plataforma web de ensino de inglês do **Professor Kicko**, organizada em trilha
 - **Centro de Prática**:
   - **Quiz comentado**: 8 questões com correção imediata, áudio da resposta e explicação detalhada.
   - **Flashcards (Active Recall)**: 10 cartões com pronúncia, exemplos reais e filtro para focar nos itens ainda não dominados.
+- **Agendamento integrado**: botão **Agendar aula** (no topo, hero, rodapé e nos cartões de alunos) que abre um modal para escolher objetivo, nível e horário e finaliza direto no WhatsApp ou link externo de agenda (Calendly/Cal.com/Google Agenda).
+- **Alunos & Turmas (Importar do ChatGPT)**: painel privado salvo apenas no navegador (`localStorage` + backup/restauração JSON) com prompt pronto para exportar sua lista de alunos do ChatGPT e importador automático de tabelas Markdown, listas, CSV ou JSON — sem expor dados pessoais no repositório público.
 - **Meu Progresso**: estimativa de prontidão CEFR, XP acumulado, aulas concluídas, flashcards dominados e controle de consistência semanal (7 dias) persistidos em `localStorage`.
 
 ## Stack

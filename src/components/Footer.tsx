@@ -1,11 +1,12 @@
-import { ExternalLink, GraduationCap } from 'lucide-react'
+import { Calendar, ExternalLink, GraduationCap } from 'lucide-react'
 import type { NavigationTab } from '../types/learning'
 
 interface FooterProps {
   onNavigate: (tab: NavigationTab) => void
+  onOpenBooking: () => void
 }
 
-export function Footer({ onNavigate }: FooterProps) {
+export function Footer({ onNavigate, onOpenBooking }: FooterProps) {
   return (
     <footer className="border-t border-[var(--color-hairline)] bg-[var(--color-ink)] text-[#cfd6e3]">
       <div className="mx-auto flex max-w-6xl flex-col justify-between gap-8 px-5 py-12 sm:px-8 md:flex-row md:items-center">
@@ -39,10 +40,26 @@ export function Footer({ onNavigate }: FooterProps) {
           </button>
           <button
             type="button"
+            onClick={() => onNavigate('alunos')}
+            className="transition-colors hover:text-white"
+          >
+            Alunos &amp; Turmas
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('progresso')}
             className="transition-colors hover:text-white"
           >
             Progresso
+          </button>
+          <button
+            id="footer-schedule-button"
+            type="button"
+            onClick={onOpenBooking}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-terracotta)] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
+          >
+            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+            Agendar aula
           </button>
           <a
             href="https://github.com/professorkicko/fluenthub-professor-kicko"

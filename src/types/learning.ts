@@ -1,6 +1,10 @@
 export type CefrLevel = 'A2' | 'B1' | 'B2'
 
-export type NavigationTab = 'inicio' | 'aulas' | 'pratica' | 'progresso'
+export type StudentCefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1'
+
+export type StudentStatus = 'ativo' | 'trial' | 'pausa'
+
+export type NavigationTab = 'inicio' | 'aulas' | 'pratica' | 'alunos' | 'progresso'
 
 export interface ExpressionItem {
   id: string
@@ -61,4 +65,29 @@ export interface StudentProgress {
   quizAttempts: number
   totalXp: number
   studyDaysCompleted: string[]
+}
+
+export interface StudentRecord {
+  id: string
+  name: string
+  level: StudentCefrLevel
+  goal: string
+  nextClass: string
+  notes: string
+  status: StudentStatus
+  source: 'chatgpt' | 'manual'
+  updatedAt: string
+}
+
+export interface BookingConfig {
+  whatsappNumber: string
+  bookingUrl: string
+}
+
+export interface BookingDraft {
+  studentName: string
+  level: StudentCefrLevel | 'Ainda não sei'
+  goal: string
+  preferredSchedule: string
+  notes: string
 }

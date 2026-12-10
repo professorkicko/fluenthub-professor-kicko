@@ -1,17 +1,23 @@
 import { useState } from 'react'
+import { BookingModal } from './components/BookingModal'
 import { Footer } from './components/Footer'
 import { LandingView } from './components/LandingView'
 import { LessonsView } from './components/LessonsView'
 import { Navbar } from './components/Navbar'
 import { PracticeView, type PracticeMode } from './components/PracticeView'
 import { ProgressView } from './components/ProgressView'
+import { StudentsView } from './components/StudentsView'
 import { useStudentProgress } from './hooks/useStudentProgress'
-import type { NavigationTab } from './types/learning'
+import { useBookingConfig, useStudents } from './hooks/useStudents'
+import type { BookingDraft, NavigationTab } from './types/learning'
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavigationTab>('inicio')
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null)
   const [practiceMode, setPracticeMode] = useState<PracticeMode>('quiz')
+  const [bookingModalOpen, setBookingModalOpen] = useState(false)
+  const [bookingDraft, setBookingDraft] = useState<Partial<BookingDraft> | undefined>(undefined)
+  const [bookingSessionId, setBookingSessionId] = useState(0)
 
   const {
     progress,
@@ -22,6 +28,11 @@ export function App() {
     toggleStudyDay,
     resetProgress,
   } = useStudentProgress()
+
+  const { students, addStudent, updateStudent, removeStudent, importStudents, loadDemoStudents } =
+    useStudents()
+
+  const { config: bookingConfig, updateConfig: updateBookingConfig } = useBookingConfig()
 
   const handleNavigate = (tab: NavigationTab) => {
     setActiveTab(tab)
@@ -43,11 +54,18 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const handleOpenBooking = (draft?: Partial<BookingDraft>) => {
+    setBookingDraft(draft)
+    setBookingSessionId((prev) => prev + 1)
+    setBookingModalOpen(true)
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar
         activeTab={activeTab}
         onNavigate={handleNavigate}
+        onOpenBooking={() => handleOpenBooking()}
         totalXp={progress.totalXp}
         completedCount={progress.completedLessonIds.length}
       />
@@ -59,6 +77,7 @@ export function App() {
             onNavigate={handleNavigate}
             onOpenLesson={handleOpenLesson}
             onStartQuiz={handleStartQuiz}
+            onOpenBooking={() => handleOpenBooking()}
           />
         )}
 
@@ -81,6 +100,18 @@ export function App() {
           />
         )}
 
+        {activeTab === 'alunos' && (
+          <StudentsView
+            students={students}
+            onAddStudent={addStudent}
+            onUpdateStudent={updateStudent}
+            onRemoveStudent={removeStudent}
+            onImportStudents={importStudents}
+            onLoadDemoStudents={loadDemoStudents}
+            onScheduleForStudent={(draft) => handleOpenBooking(draft)}
+          />
+        )}
+
         {activeTab === 'progresso' && (
           <ProgressView
             progress={progress}
@@ -93,7 +124,16 @@ export function App() {
         )}
       </main>
 
-      <Footer onNavigate={handleNavigate} />
+      <Footer onNavigate={handleNavigate} onOpenBooking={() => handleOpenBooking()} />
+
+      <BookingModal
+        key={bookingSessionId}
+        isOpen={bookingModalOpen}
+        initialDraft={bookingDraft}
+        config={bookingConfig}
+        onUpdateConfig={updateBookingConfig}
+        onClose={() => setBookingModalOpen(false)}
+      />
     </div>
   )
 }

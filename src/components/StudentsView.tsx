@@ -1,0 +1,772 @@
+import {
+  Calendar,
+  Check,
+  Copy,
+  Download,
+  Lock,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import type {
+  BookingDraft,
+  StudentCefrLevel,
+  StudentRecord,
+  StudentStatus,
+} from '../types/learning'
+import {
+  CHATGPT_EXPORT_PROMPT,
+  type ParsedStudentInput,
+  parseChatGptStudents,
+} from '../utils/chatgptImport'
+
+interface StudentsViewProps {
+  students: StudentRecord[]
+  onAddStudent: (student: ParsedStudentInput) => void
+  onUpdateStudent: (id: string, patch: Partial<ParsedStudentInput>) => void
+  onRemoveStudent: (id: string) => void
+  onImportStudents: (incoming: ParsedStudentInput[]) => { added: number; updated: number }
+  onLoadDemoStudents: () => void
+  onScheduleForStudent: (draft: Partial<BookingDraft>) => void
+}
+
+const LEVELS: StudentCefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1']
+
+const STATUS_LABELS: Record<StudentStatus, { label: string; className: string }> = {
+  ativo: {
+    label: 'Ativo',
+    className: 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]',
+  },
+  trial: {
+    label: 'Experimental',
+    className: 'bg-[var(--color-ochre-soft)] text-[var(--color-ochre)]',
+  },
+  pausa: {
+    label: 'Em pausa',
+    className: 'bg-[var(--color-ivory-deep)] text-[var(--color-slate-muted)]',
+  },
+}
+
+const EMPTY_FORM: ParsedStudentInput = {
+  name: '',
+  level: 'B1',
+  goal: '',
+  nextClass: '',
+  notes: '',
+  status: 'ativo',
+  source: 'manual',
+}
+
+export function StudentsView({
+  students,
+  onAddStudent,
+  onUpdateStudent,
+  onRemoveStudent,
+  onImportStudents,
+  onLoadDemoStudents,
+  onScheduleForStudent,
+}: StudentsViewProps) {
+  const [search, setSearch] = useState('')
+  const [levelFilter, setLevelFilter] = useState<'ALL' | StudentCefrLevel>('ALL')
+  const [showImportPanel, setShowImportPanel] = useState(false)
+  const [showFormPanel, setShowFormPanel] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [formState, setFormState] = useState<ParsedStudentInput>(EMPTY_FORM)
+  const [chatGptPaste, setChatGptPaste] = useState('')
+  const [promptCopied, setPromptCopied] = useState(false)
+  const [importFeedback, setImportFeedback] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const parsedPreview = useMemo(() => parseChatGptStudents(chatGptPaste), [chatGptPaste])
+
+  const filteredStudents = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    return students.filter((student) => {
+      const matchesLevel = levelFilter === 'ALL' || student.level === levelFilter
+      const matchesQuery =
+        !query ||
+        student.name.toLowerCase().includes(query) ||
+        student.goal.toLowerCase().includes(query) ||
+        student.notes.toLowerCase().includes(query)
+      return matchesLevel && matchesQuery
+    })
+  }, [students, search, levelFilter])
+
+  const activeCount = students.filter((s) => s.status === 'ativo').length
+  const trialCount = students.filter((s) => s.status === 'trial').length
+  const chatGptCount = students.filter((s) => s.source === 'chatgpt').length
+
+  const handleCopyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(CHATGPT_EXPORT_PROMPT)
+      setPromptCopied(true)
+      window.setTimeout(() => setPromptCopied(false), 2200)
+    } catch {
+      setPromptCopied(false)
+    }
+  }
+
+  const handleConfirmImport = () => {
+    if (parsedPreview.length === 0) return
+    const result = onImportStudents(parsedPreview)
+    setImportFeedback(
+      `Importação concluída: ${result.added} novo(s) aluno(s) e ${result.updated} atualizado(s).`,
+    )
+    setChatGptPaste('')
+    setShowImportPanel(false)
+  }
+
+  const handleOpenCreateForm = () => {
+    setEditingId(null)
+    setFormState(EMPTY_FORM)
+    setShowFormPanel(true)
+    setShowImportPanel(false)
+  }
+
+  const handleOpenEditForm = (student: StudentRecord) => {
+    setEditingId(student.id)
+    setFormState({
+      name: student.name,
+      level: student.level,
+      goal: student.goal,
+      nextClass: student.nextClass,
+      notes: student.notes,
+      status: student.status,
+      source: student.source,
+    })
+    setShowFormPanel(true)
+    setShowImportPanel(false)
+  }
+
+  const handleSubmitForm = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!formState.name.trim()) return
+
+    const payload: ParsedStudentInput = {
+      ...formState,
+      name: formState.name.trim(),
+      goal: formState.goal.trim() || 'Conversação geral',
+      nextClass: formState.nextClass.trim() || 'A combinar',
+      notes: formState.notes.trim(),
+    }
+
+    if (editingId) {
+      onUpdateStudent(editingId, payload)
+    } else {
+      onAddStudent(payload)
+    }
+
+    setShowFormPanel(false)
+    setEditingId(null)
+    setFormState(EMPTY_FORM)
+  }
+
+  const handleExportJson = () => {
+    const payload = JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        source: 'FluentHub — Professor Kicko',
+        students,
+      },
+      null,
+      2,
+    )
+    const blob = new Blob([payload], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'fluenthub-alunos-backup.json'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleUploadJsonFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    try {
+      const text = await file.text()
+      const parsed = parseChatGptStudents(text)
+      if (parsed.length > 0) {
+        const result = onImportStudents(parsed)
+        setImportFeedback(
+          `Backup importado: ${result.added} novo(s) e ${result.updated} atualizado(s).`,
+        )
+      } else {
+        setImportFeedback('Nenhum aluno encontrado no arquivo selecionado.')
+      }
+    } catch {
+      setImportFeedback('Não foi possível ler o arquivo selecionado.')
+    } finally {
+      event.target.value = ''
+    }
+  }
+
+  return (
+    <section className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-6 border-b border-[var(--color-hairline)] pb-8 lg:flex-row lg:items-end">
+        <div className="max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-terracotta)]">
+              Painel do Professor Kicko
+            </p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-forest)]">
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Privado · salvo apenas no navegador
+            </span>
+          </div>
+          <h1 className="mt-2 text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">
+            Alunos &amp; Turmas
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)]">
+            Traga seus alunos das conversas do ChatGPT colando a lista ou tabela abaixo, acompanhe
+            nível CEFR, metas e agende a próxima aula em 1 clique — sem expor dados pessoais no
+            GitHub público.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            id="students-open-chatgpt-import"
+            type="button"
+            onClick={() => {
+              setShowImportPanel((prev) => !prev)
+              setShowFormPanel(false)
+            }}
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)] sm:text-sm"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Importar do ChatGPT
+          </button>
+
+          <button
+            id="students-open-create-form"
+            type="button"
+            onClick={handleOpenCreateForm}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-ink)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-ink-soft)] sm:text-sm"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Novo aluno
+          </button>
+
+          <button
+            id="students-export-json"
+            type="button"
+            onClick={handleExportJson}
+            disabled={students.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)] disabled:opacity-45"
+            title="Baixar backup JSON privado"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Backup JSON
+          </button>
+
+          <button
+            id="students-upload-json"
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)]"
+            title="Restaurar arquivo JSON ou CSV"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            Restaurar
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.txt,.md,.csv"
+            onChange={handleUploadJsonFile}
+            className="hidden"
+          />
+        </div>
+      </div>
+
+      {importFeedback && (
+        <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-forest)]/30 bg-[var(--color-forest-soft)] px-5 py-3.5 text-sm font-medium text-[var(--color-forest)]">
+          <span>{importFeedback}</span>
+          <button
+            type="button"
+            onClick={() => setImportFeedback(null)}
+            aria-label="Fechar aviso"
+            className="rounded-full p-1 hover:bg-white/50"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Import from ChatGPT Panel */}
+      {showImportPanel && (
+        <div className="editorial-card mt-6 rounded-3xl p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-terracotta)]">
+                Ponte direta ChatGPT → FluentHub
+              </p>
+              <h2 className="mt-1.5 text-2xl font-semibold text-[var(--color-ink)]">
+                Importar alunos das suas aulas no ChatGPT
+              </h2>
+              <p className="mt-1.5 text-sm text-[var(--color-slate-muted)]">
+                1. Clique em <strong>Copiar prompt</strong> e envie no seu ChatGPT. 2. Cole a
+                resposta abaixo (aceita tabela Markdown, lista com traços, CSV ou JSON).
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                id="chatgpt-copy-prompt"
+                type="button"
+                onClick={handleCopyPrompt}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-4 py-2 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+              >
+                {promptCopied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[var(--color-forest)]" aria-hidden="true" />
+                    Prompt copiado!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Copiar prompt para o ChatGPT
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowImportPanel(false)}
+                aria-label="Fechar painel de importação"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-hairline)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            id="chatgpt-import-textarea"
+            rows={6}
+            value={chatGptPaste}
+            onChange={(event) => setChatGptPaste(event.target.value)}
+            placeholder={`Cole aqui a resposta do ChatGPT. Exemplos aceitos:\n| Nome | Nível | Objetivo | Próxima aula | Anotações |\n| Ana | B1 | Entrevista técnica | Terça 19h | Praticar método STAR |\n- Bruno (A2) - Viagem para Londres - Quinta 20h - Aeroporto e hotel`}
+            className="mt-5 w-full rounded-2xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 p-4 font-[var(--font-mono)] text-xs leading-relaxed text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+          />
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <span className="text-xs font-medium text-[var(--color-slate-muted)]">
+              {parsedPreview.length > 0
+                ? `${parsedPreview.length} aluno(s) reconhecido(s) e pronto(s) para importar.`
+                : 'Cole o texto do ChatGPT acima para ver a prévia automática.'}
+            </span>
+
+            <button
+              id="chatgpt-confirm-import"
+              type="button"
+              disabled={parsedPreview.length === 0}
+              onClick={handleConfirmImport}
+              className="inline-flex items-center gap-2 rounded-full bg-[var(--color-forest)] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#144a3a] disabled:opacity-45"
+            >
+              <Check className="h-4 w-4" aria-hidden="true" />
+              Importar {parsedPreview.length > 0 ? `${parsedPreview.length} aluno(s)` : 'alunos'}
+            </button>
+          </div>
+
+          {parsedPreview.length > 0 && (
+            <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-ivory)]/40">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--color-hairline)] text-[var(--color-slate-muted)]">
+                    <th className="px-4 py-2.5 font-semibold">Nome</th>
+                    <th className="px-4 py-2.5 font-semibold">Nível</th>
+                    <th className="px-4 py-2.5 font-semibold">Objetivo</th>
+                    <th className="px-4 py-2.5 font-semibold">Próxima aula</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-hairline)]">
+                  {parsedPreview.slice(0, 8).map((item, index) => (
+                    <tr key={`${item.name}-${index}`}>
+                      <td className="px-4 py-2.5 font-semibold text-[var(--color-ink)]">
+                        {item.name}
+                      </td>
+                      <td className="px-4 py-2.5 font-[var(--font-mono)] text-[var(--color-forest)]">
+                        {item.level}
+                      </td>
+                      <td className="px-4 py-2.5 text-[var(--color-slate-muted)]">{item.goal}</td>
+                      <td className="px-4 py-2.5 text-[var(--color-slate-muted)]">
+                        {item.nextClass}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Manual Add / Edit Form */}
+      {showFormPanel && (
+        <form onSubmit={handleSubmitForm} className="editorial-card mt-6 rounded-3xl p-6 sm:p-8">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-2xl font-semibold text-[var(--color-ink)]">
+              {editingId ? 'Editar aluno' : 'Cadastrar novo aluno'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setShowFormPanel(false)
+                setEditingId(null)
+              }}
+              aria-label="Fechar formulário"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-hairline)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-3">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--color-ink)]">
+                Nome / Apelido *
+              </span>
+              <input
+                id="student-form-name"
+                type="text"
+                required
+                value={formState.name}
+                onChange={(event) =>
+                  setFormState((prev) => ({ ...prev, name: event.target.value }))
+                }
+                placeholder="Ex.: Rafael"
+                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--color-ink)]">Nível CEFR</span>
+              <select
+                id="student-form-level"
+                value={formState.level}
+                onChange={(event) =>
+                  setFormState((prev) => ({
+                    ...prev,
+                    level: event.target.value as StudentCefrLevel,
+                  }))
+                }
+                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
+              >
+                {LEVELS.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--color-ink)]">Status</span>
+              <select
+                id="student-form-status"
+                value={formState.status}
+                onChange={(event) =>
+                  setFormState((prev) => ({
+                    ...prev,
+                    status: event.target.value as StudentStatus,
+                  }))
+                }
+                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
+              >
+                <option value="ativo">Ativo</option>
+                <option value="trial">Experimental</option>
+                <option value="pausa">Em pausa</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--color-ink)]">Objetivo / Foco</span>
+              <input
+                id="student-form-goal"
+                type="text"
+                value={formState.goal}
+                onChange={(event) =>
+                  setFormState((prev) => ({ ...prev, goal: event.target.value }))
+                }
+                placeholder="Ex.: Reuniões de produto em inglês"
+                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--color-ink)]">Próxima aula</span>
+              <input
+                id="student-form-next-class"
+                type="text"
+                value={formState.nextClass}
+                onChange={(event) =>
+                  setFormState((prev) => ({ ...prev, nextClass: event.target.value }))
+                }
+                placeholder="Ex.: Quarta · 19h30"
+                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
+              />
+            </label>
+          </div>
+
+          <label className="mt-4 block space-y-1.5">
+            <span className="text-xs font-semibold text-[var(--color-ink)]">
+              Anotações pedagógicas (última aula / próximo foco)
+            </span>
+            <textarea
+              id="student-form-notes"
+              rows={2}
+              value={formState.notes}
+              onChange={(event) => setFormState((prev) => ({ ...prev, notes: event.target.value }))}
+              placeholder="Ex.: Excelente evolução em listening; revisar connected speech na próxima sessão."
+              className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
+            />
+          </label>
+
+          <div className="mt-5 flex justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowFormPanel(false)}
+              className="rounded-full border border-[var(--color-hairline-strong)] px-5 py-2.5 text-xs font-semibold text-[var(--color-ink)]"
+            >
+              Cancelar
+            </button>
+            <button
+              id="student-form-submit"
+              type="submit"
+              className="rounded-full bg-[var(--color-forest)] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#144a3a]"
+            >
+              {editingId ? 'Salvar alterações' : 'Salvar aluno'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Metrics Strip */}
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="editorial-card rounded-2xl p-5">
+          <span className="text-xs font-medium text-[var(--color-slate-muted)]">
+            Total de alunos
+          </span>
+          <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-ink)]">
+            {students.length}
+          </p>
+        </div>
+        <div className="editorial-card rounded-2xl p-5">
+          <span className="text-xs font-medium text-[var(--color-slate-muted)]">Ativos</span>
+          <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-forest)]">
+            {activeCount}
+          </p>
+        </div>
+        <div className="editorial-card rounded-2xl p-5">
+          <span className="text-xs font-medium text-[var(--color-slate-muted)]">
+            Aulas experimentais
+          </span>
+          <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-ochre)]">
+            {trialCount}
+          </p>
+        </div>
+        <div className="editorial-card rounded-2xl p-5">
+          <span className="text-xs font-medium text-[var(--color-slate-muted)]">
+            Importados do ChatGPT
+          </span>
+          <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-terracotta)]">
+            {chatGptCount}
+          </p>
+        </div>
+      </div>
+
+      {/* Search & Filter */}
+      {students.length > 0 && (
+        <div className="mt-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="relative w-full max-w-sm">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              id="students-search-input"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por nome, objetivo ou nota..."
+              className="w-full rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-2.5 pl-10 pr-4 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+            />
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="tablist"
+            aria-label="Filtrar alunos por nível"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={levelFilter === 'ALL'}
+              onClick={() => setLevelFilter('ALL')}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                levelFilter === 'ALL'
+                  ? 'bg-[var(--color-ink)] text-white'
+                  : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              Todos
+            </button>
+            {LEVELS.map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                role="tab"
+                aria-selected={levelFilter === lvl}
+                onClick={() => setLevelFilter(lvl)}
+                className={`rounded-full px-3.5 py-1.5 font-[var(--font-mono)] text-xs font-semibold transition-colors ${
+                  levelFilter === lvl
+                    ? 'bg-[var(--color-ink)] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                }`}
+              >
+                {lvl}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Empty State or Students Grid */}
+      {students.length === 0 ? (
+        <div className="editorial-card mt-8 rounded-3xl p-10 text-center">
+          <Users className="mx-auto h-10 w-10 text-[var(--color-terracotta)]" aria-hidden="true" />
+          <h2 className="mt-4 text-2xl font-semibold text-[var(--color-ink)]">
+            Sua lista de alunos está pronta para começar
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--color-slate-muted)]">
+            Para proteger a privacidade dos seus alunos no GitHub público, nenhum dado real fica no
+            código. Importe sua lista direto do ChatGPT em segundos ou carregue 3 perfis fictícios
+            para testar o painel.
+          </p>
+
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <button
+              id="empty-import-chatgpt"
+              type="button"
+              onClick={() => setShowImportPanel(true)}
+              className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--color-terracotta-dark)]"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Importar do ChatGPT
+            </button>
+            <button
+              id="empty-load-demo"
+              type="button"
+              onClick={onLoadDemoStudents}
+              className="rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-6 py-3 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+            >
+              Carregar 3 exemplos fictícios
+            </button>
+          </div>
+        </div>
+      ) : filteredStudents.length === 0 ? (
+        <div className="editorial-card mt-8 rounded-2xl p-8 text-center text-sm text-[var(--color-slate-muted)]">
+          Nenhum aluno corresponde ao filtro atual.
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-5 md:grid-cols-2">
+          {filteredStudents.map((student) => {
+            const statusMeta = STATUS_LABELS[student.status]
+            return (
+              <article
+                key={student.id}
+                className="editorial-card flex flex-col justify-between rounded-2xl p-6"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-1 font-[var(--font-mono)] text-xs font-semibold text-white">
+                        {student.level}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.className}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                      {student.source === 'chatgpt' && (
+                        <span className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
+                          ChatGPT
+                        </span>
+                      )}
+                    </div>
+
+                    <span className="font-[var(--font-mono)] text-xs text-[var(--color-slate-muted)]">
+                      {student.nextClass}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-4 text-xl font-semibold text-[var(--color-ink)]">
+                    {student.name}
+                  </h3>
+                  <p className="mt-1 text-sm font-medium text-[var(--color-terracotta)]">
+                    {student.goal}
+                  </p>
+
+                  {student.notes && (
+                    <p className="mt-3 rounded-xl bg-[var(--color-ivory)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-slate-muted)]">
+                      {student.notes}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] pt-4">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onScheduleForStudent({
+                        studentName: student.name,
+                        level: student.level,
+                        goal: student.goal,
+                        preferredSchedule: student.nextClass,
+                        notes: student.notes,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a]"
+                  >
+                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                    Agendar aula
+                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditForm(student)}
+                      aria-label={`Editar ${student.name}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-hairline-strong)] hover:text-[var(--color-ink)]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveStudent(student.id)}
+                      aria-label={`Remover ${student.name}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-terracotta)] hover:text-[var(--color-terracotta)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}

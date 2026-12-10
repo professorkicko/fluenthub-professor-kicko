@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Clock, Headphones, Sparkles } from 'lucide-react'
+import { ArrowRight, Calendar, CheckCircle2, Clock, Headphones, Sparkles } from 'lucide-react'
 import heroStudioImg from '../assets/hero-studio.jpg'
 import { LESSONS } from '../data/curriculum'
 import type { NavigationTab } from '../types/learning'
@@ -8,6 +8,7 @@ interface LandingViewProps {
   onNavigate: (tab: NavigationTab) => void
   onOpenLesson: (lessonId: string) => void
   onStartQuiz: () => void
+  onOpenBooking: () => void
 }
 
 const METHODOLOGY_STEPS = [
@@ -36,6 +37,7 @@ export function LandingView({
   onNavigate,
   onOpenLesson,
   onStartQuiz,
+  onOpenBooking,
 }: LandingViewProps) {
   const featuredLessons = LESSONS.slice(0, 3)
 
@@ -58,12 +60,22 @@ export function LandingView({
               nativos, evitar falsos cognatos e ganhar confiança em viagens, entrevistas e reuniões.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                id="hero-cta-booking"
+                type="button"
+                onClick={onOpenBooking}
+                className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
+              >
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+                Agendar aula
+              </button>
+
               <button
                 id="hero-cta-lessons"
                 type="button"
                 onClick={() => onNavigate('aulas')}
-                className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
+                className="inline-flex items-center gap-2 rounded-full bg-[var(--color-ink)] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-ink-soft)]"
               >
                 Explorar trilhas gratuitas
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -73,7 +85,7 @@ export function LandingView({
                 id="hero-cta-quiz"
                 type="button"
                 onClick={onStartQuiz}
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-6 py-3.5 text-sm font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)]"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-5 py-3.5 text-sm font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)]"
               >
                 <Headphones className="h-4 w-4 text-[var(--color-forest)]" aria-hidden="true" />
                 Testar meu nível agora
@@ -247,15 +259,26 @@ export function LandingView({
               </p>
             </div>
 
-            <button
-              id="callout-start-quiz"
-              type="button"
-              onClick={onStartQuiz}
-              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-7 py-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
-            >
-              Iniciar quiz agora
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              <button
+                id="callout-start-quiz"
+                type="button"
+                onClick={onStartQuiz}
+                className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-7 py-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
+              >
+                Iniciar quiz agora
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                id="callout-schedule-lesson"
+                type="button"
+                onClick={onOpenBooking}
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-4 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+              >
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+                Agendar aula
+              </button>
+            </div>
           </div>
         </div>
       </section>

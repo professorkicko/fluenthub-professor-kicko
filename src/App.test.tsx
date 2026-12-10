@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { STORAGE_KEY } from './hooks/useStudentProgress'
+import { STUDENTS_STORAGE_KEY } from './hooks/useStudents'
 
 describe('FluentHub — Professor Kicko', () => {
   beforeEach(() => {
@@ -69,7 +70,7 @@ describe('FluentHub — Professor Kicko', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(screen.getByRole('button', { name: /Meu Progresso/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Progresso$/i })[0])
     const mondayBtn = screen.getByRole('button', { name: /Seg/i })
     await user.click(mondayBtn)
     expect(mondayBtn).toHaveAttribute('aria-pressed', 'true')
@@ -78,5 +79,56 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Reiniciar progresso salvo/i }))
     await user.click(screen.getByRole('button', { name: /Sim, zerar/i }))
     expect(screen.getByText('0/7 dias')).toBeInTheDocument()
+  })
+
+  it('opens the scheduling modal and configures WhatsApp link', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getAllByRole('button', { name: /Agendar aula/i })[0])
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Seu nome/i), 'Gabriel')
+    await user.click(screen.getByRole('button', { name: /configurar seu WhatsApp/i }))
+    await user.type(screen.getByLabelText(/WhatsApp \(com DDI \+ DDD\)/i), '5511999998888')
+    await user.click(screen.getByRole('button', { name: /Salvar canais/i }))
+
+    const whatsappLink = screen.getByRole('link', { name: /Confirmar no WhatsApp/i })
+    expect(whatsappLink).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://wa.me/5511999998888?text='),
+    )
+    expect(whatsappLink).toHaveAttribute('href', expect.stringContaining('Gabriel'))
+  })
+
+  it('imports ChatGPT students privately in Alunos & Turmas and schedules a lesson for a student', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getAllByRole('button', { name: /Alunos & Turmas/i })[0])
+    expect(screen.getByRole('heading', { name: /Alunos & Turmas/i })).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: /Importar do ChatGPT/i })[0])
+    const textarea = screen.getByPlaceholderText(/Cole aqui a resposta do ChatGPT/i)
+    await user.type(
+      textarea,
+      '| Nome | Nível | Objetivo | Próxima aula | Anotações |\n| Pedro | B2 | Reuniões | Quinta 19h | Revisar phrasal verbs |',
+    )
+
+    await user.click(screen.getByRole('button', { name: /Importar 1 aluno\(s\)/i }))
+    const studentHeading = screen.getByRole('heading', { name: 'Pedro' })
+    expect(studentHeading).toBeInTheDocument()
+
+    const saved = JSON.parse(window.localStorage.getItem(STUDENTS_STORAGE_KEY) ?? '[]')
+    expect(saved).toHaveLength(1)
+    expect(saved[0].name).toBe('Pedro')
+
+    // Click Agendar aula inside Pedro's student card to open prefilled BookingModal
+    const studentCard = studentHeading.closest('article')
+    expect(studentCard).not.toBeNull()
+    const cardScheduleButton = studentCard!.querySelector('button')
+    expect(cardScheduleButton).not.toBeNull()
+    await user.click(cardScheduleButton!)
+    expect(screen.getByLabelText(/Seu nome/i)).toHaveValue('Pedro')
   })
 })
