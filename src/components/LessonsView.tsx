@@ -1,23 +1,39 @@
 import {
   ArrowLeft,
   ArrowRight,
+  BookMarked,
   BookOpen,
   CheckCircle2,
   Clock,
+  Lock,
   Quote,
+  Sparkles,
   Volume2,
   XCircle,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { CATALOG_LESSONS, type TeachingLineId } from '../data/catalog'
 import { LESSONS } from '../data/curriculum'
-import type { CefrLevel, Lesson } from '../types/learning'
+import type { BookingDraft, CefrLevel, Lesson } from '../types/learning'
 import { speakEnglish } from '../utils/speech'
+import { CatalogBrowser } from './CatalogBrowser'
+
+export type LessonsSectionMode = 'studio' | 'catalog'
 
 interface LessonsViewProps {
   selectedLessonId: string | null
+  userRole: 'visitor' | 'student' | 'teacher'
+  initialMode?: LessonsSectionMode
+  initialLineFilter?: 'ALL' | TeachingLineId
+  allowedTrackIds?: string[]
+  studentDisplayName?: string
   completedLessonIds: string[]
+  completedCatalogLessonIds: string[]
   onSelectLesson: (lessonId: string | null) => void
   onToggleLessonComplete: (lessonId: string) => void
+  onToggleCatalogLessonComplete: (lessonId: string) => void
+  onScheduleLesson: (draft: Partial<BookingDraft>) => void
+  onRequireLogin: (role?: 'student' | 'teacher') => void
 }
 
 const LEVEL_FILTERS: { id: 'ALL' | CefrLevel; label: string }[] = [
@@ -315,11 +331,31 @@ function LessonDetail({
 
 export function LessonsView({
   selectedLessonId,
+  userRole,
+  initialMode = 'studio',
+  initialLineFilter = 'ALL',
+  allowedTrackIds,
+  studentDisplayName,
   completedLessonIds,
+  completedCatalogLessonIds,
   onSelectLesson,
   onToggleLessonComplete,
+  onToggleCatalogLessonComplete,
+  onScheduleLesson,
+  onRequireLogin,
 }: LessonsViewProps) {
+  const canOpenCatalog = userRole === 'teacher' || userRole === 'student'
+  const [sectionMode, setSectionMode] = useState<LessonsSectionMode>(
+    canOpenCatalog ? initialMode : 'studio',
+  )
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL')
+
+  const isStudentScoped = userRole === 'student'
+  const scopedCatalogCount = useMemo(() => {
+    if (userRole === 'teacher') return CATALOG_LESSONS.length
+    if (!allowedTrackIds || allowedTrackIds.length === 0) return 0
+    return CATALOG_LESSONS.filter((lesson) => allowedTrackIds.includes(lesson.trackId)).length
+  }, [userRole, allowedTrackIds])
 
   const activeLesson = useMemo(
     () => LESSONS.find((lesson) => lesson.id === selectedLessonId) ?? null,
@@ -353,129 +389,208 @@ export function LessonsView({
 
   return (
     <section className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
-      <div className="flex flex-col justify-between gap-6 border-b border-[var(--color-hairline)] pb-8 md:flex-row md:items-end">
+      <div className="flex flex-col justify-between gap-6 border-b border-[var(--color-hairline)] pb-8 lg:flex-row lg:items-end">
         <div className="max-w-2xl">
           <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-terracotta)]">
-            Currículo estruturado
+            {userRole === 'student'
+              ? `Portal Individual · ${studentDisplayName}`
+              : userRole === 'teacher'
+                ? 'Acesso Total do Professor · Professor Kicko'
+                : 'Aulas demonstrativas gratuitas · Professor Kicko'}
           </p>
           <h1 className="mt-2 text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">
-            Trilhas &amp; Aulas Interativas
+            {userRole === 'student' ? 'Minhas Aulas Exclusivas' : 'Trilhas & Aulas Interativas'}
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)] sm:text-base">
-            Escolha seu nível atual ou siga na ordem numérica. Cada aula inclui áudio em duas
-            velocidades, fonética IPA, nota cultural e checkpoint prático.
+            {userRole === 'student'
+              ? `Você tem acesso exclusivo às suas ${scopedCatalogCount} aulas individuais planejadas pelo Professor Kicko, além das aulas demonstrativas do estúdio.`
+              : userRole === 'teacher'
+                ? `Como Professor, somente você tem acesso à biblioteca pedagógica completa com todas as ${CATALOG_LESSONS.length} aulas planejadas do A1 ao C1.`
+                : 'Experimente nossas 6 aulas guiadas gratuitas com áudio e fonética IPA. Alunos matriculados acessam suas trilhas individuais com login e senha.'}
           </p>
         </div>
 
-        <div className="w-full max-w-xs rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-chalk)] p-4">
-          <div className="flex items-center justify-between text-xs font-medium">
-            <span className="text-[var(--color-slate-muted)]">Avanço na trilha</span>
-            <span className="font-[var(--font-mono)] font-semibold text-[var(--color-forest)]">
-              {completedLessonIds.length}/{LESSONS.length} ({completionPercent}%)
-            </span>
-          </div>
-          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-[var(--color-ivory-deep)]">
-            <div
-              className="h-full rounded-full bg-[var(--color-forest)] transition-all duration-300"
-              style={{ width: `${completionPercent}%` }}
-            />
-          </div>
+        <div
+          className="inline-flex shrink-0 self-start rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] p-1"
+          role="tablist"
+          aria-label="Modo de visualização das aulas"
+        >
+          <button
+            id="lessons-mode-studio"
+            type="button"
+            role="tab"
+            aria-selected={sectionMode === 'studio'}
+            onClick={() => setSectionMode('studio')}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+              sectionMode === 'studio'
+                ? 'bg-[var(--color-ink)] text-white'
+                : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Estúdio Guiado ({LESSONS.length})
+          </button>
+
+          {userRole === 'visitor' ? (
+            <button
+              id="lessons-mode-locked"
+              type="button"
+              onClick={() => onRequireLogin('student')}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold text-[var(--color-slate-muted)] transition-colors hover:text-[var(--color-ink)] sm:text-sm"
+            >
+              <Lock
+                className="h-3.5 w-3.5 shrink-0 text-[var(--color-terracotta)]"
+                aria-hidden="true"
+              />
+              Área do Aluno (Entrar)
+            </button>
+          ) : (
+            <button
+              id="lessons-mode-catalog"
+              type="button"
+              role="tab"
+              aria-selected={sectionMode === 'catalog'}
+              onClick={() => setSectionMode('catalog')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                sectionMode === 'catalog'
+                  ? 'bg-[var(--color-ink)] text-white'
+                  : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              <BookMarked className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {isStudentScoped
+                ? `Minhas Aulas (${scopedCatalogCount})`
+                : `Acervo Completo (${CATALOG_LESSONS.length})`}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Filter Pills */}
-      <div
-        className="mt-7 flex flex-wrap items-center gap-2"
-        role="tablist"
-        aria-label="Filtrar aulas por nível CEFR"
-      >
-        {LEVEL_FILTERS.map((filter) => {
-          const isActive = levelFilter === filter.id
-          return (
-            <button
-              key={filter.id}
-              id={`filter-level-${filter.id.toLowerCase()}`}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setLevelFilter(filter.id)}
-              className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-                isActive
-                  ? 'bg-[var(--color-ink)] text-white'
-                  : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:border-[var(--color-hairline-strong)] hover:text-[var(--color-ink)]'
-              }`}
+      {sectionMode === 'catalog' && canOpenCatalog ? (
+        <div className="mt-8">
+          <CatalogBrowser
+            initialLineFilter={initialLineFilter}
+            allowedTrackIds={isStudentScoped ? (allowedTrackIds ?? []) : undefined}
+            studentDisplayName={isStudentScoped ? studentDisplayName : undefined}
+            completedCatalogLessonIds={completedCatalogLessonIds}
+            onToggleCatalogLessonComplete={onToggleCatalogLessonComplete}
+            onScheduleLesson={onScheduleLesson}
+          />
+        </div>
+      ) : (
+        <>
+          {/* Progress + Filter Bar */}
+          <div className="mt-7 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="tablist"
+              aria-label="Filtrar aulas por nível CEFR"
             >
-              {filter.label}
-            </button>
-          )
-        })}
-      </div>
+              {LEVEL_FILTERS.map((filter) => {
+                const isActive = levelFilter === filter.id
+                return (
+                  <button
+                    key={filter.id}
+                    id={`filter-level-${filter.id.toLowerCase()}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setLevelFilter(filter.id)}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                      isActive
+                        ? 'bg-[var(--color-ink)] text-white'
+                        : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:border-[var(--color-hairline-strong)] hover:text-[var(--color-ink)]'
+                    }`}
+                  >
+                    {filter.label}
+                  </button>
+                )
+              })}
+            </div>
 
-      {/* Lessons Grid */}
-      <div className="mt-8 grid gap-6 md:grid-cols-2">
-        {filteredLessons.map((lesson) => {
-          const isCompleted = completedLessonIds.includes(lesson.id)
-          return (
-            <article
-              key={lesson.id}
-              className="editorial-card editorial-card-interactive flex flex-col justify-between rounded-2xl p-6"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-[var(--color-ivory-deep)] px-3 py-1 font-[var(--font-mono)] text-xs font-semibold text-[var(--color-ink)]">
-                      {lesson.level}
-                    </span>
-                    <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-                      Aula {lesson.number} · {lesson.category}
-                    </span>
+            <div className="w-full max-w-xs rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-4 py-3">
+              <div className="flex items-center justify-between text-xs font-medium">
+                <span className="text-[var(--color-slate-muted)]">Avanço no estúdio</span>
+                <span className="font-[var(--font-mono)] font-semibold text-[var(--color-forest)]">
+                  {completedLessonIds.length}/{LESSONS.length} ({completionPercent}%)
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-ivory-deep)]">
+                <div
+                  className="h-full rounded-full bg-[var(--color-forest)] transition-all duration-300"
+                  style={{ width: `${completionPercent}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Lessons Grid */}
+          <div className="mt-8 grid gap-6 md:grid-cols-2">
+            {filteredLessons.map((lesson) => {
+              const isCompleted = completedLessonIds.includes(lesson.id)
+              return (
+                <article
+                  key={lesson.id}
+                  className="editorial-card editorial-card-interactive flex flex-col justify-between rounded-2xl p-6"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-[var(--color-ivory-deep)] px-3 py-1 font-[var(--font-mono)] text-xs font-semibold text-[var(--color-ink)]">
+                          {lesson.level}
+                        </span>
+                        <span className="text-xs font-medium text-[var(--color-slate-muted)]">
+                          Aula {lesson.number} · {lesson.category}
+                        </span>
+                      </div>
+
+                      {isCompleted && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-forest)]">
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Concluída
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 className="mt-4 text-2xl font-semibold text-[var(--color-ink)]">
+                      {lesson.title}
+                    </h2>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--color-slate-muted)]">
+                      {lesson.subtitle}
+                    </p>
                   </div>
 
-                  {isCompleted && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-forest)]">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Concluída
-                    </span>
-                  )}
-                </div>
+                  <div className="mt-6 flex items-center justify-between border-t border-[var(--color-hairline)] pt-4">
+                    <div className="flex items-center gap-4 text-xs text-[var(--color-slate-muted)]">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        {lesson.durationMinutes} min
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                        {lesson.expressions.length} expressões
+                      </span>
+                      <span className="font-[var(--font-mono)] font-medium text-[var(--color-ochre)]">
+                        +{lesson.xp} XP
+                      </span>
+                    </div>
 
-                <h2 className="mt-4 text-2xl font-semibold text-[var(--color-ink)]">
-                  {lesson.title}
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--color-slate-muted)]">
-                  {lesson.subtitle}
-                </p>
-              </div>
-
-              <div className="mt-6 flex items-center justify-between border-t border-[var(--color-hairline)] pt-4">
-                <div className="flex items-center gap-4 text-xs text-[var(--color-slate-muted)]">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                    {lesson.durationMinutes} min
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                    {lesson.expressions.length} expressões
-                  </span>
-                  <span className="font-[var(--font-mono)] font-medium text-[var(--color-ochre)]">
-                    +{lesson.xp} XP
-                  </span>
-                </div>
-
-                <button
-                  id={`open-lesson-${lesson.id}`}
-                  type="button"
-                  onClick={() => onSelectLesson(lesson.id)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-ink)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta)]"
-                >
-                  {isCompleted ? 'Revisar' : 'Estudar'}
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          )
-        })}
-      </div>
+                    <button
+                      id={`open-lesson-${lesson.id}`}
+                      type="button"
+                      onClick={() => onSelectLesson(lesson.id)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-ink)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta)]"
+                    >
+                      {isCompleted ? 'Revisar' : 'Estudar'}
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </>
+      )}
     </section>
   )
 }

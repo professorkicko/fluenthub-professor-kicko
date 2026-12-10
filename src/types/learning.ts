@@ -1,6 +1,50 @@
 export type CefrLevel = 'A2' | 'B1' | 'B2'
 
-export type NavigationTab = 'inicio' | 'aulas' | 'pratica' | 'progresso'
+export type StudentCefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1'
+
+export type StudentStatus = 'ativo' | 'trial' | 'trancado' | 'bloqueado'
+
+export type ClassroomGroupStatus = 'aberta' | 'em-andamento' | 'encerrada'
+
+export type UserRole = 'teacher' | 'student'
+
+export type NavigationTab =
+  'inicio' | 'aulas' | 'pratica' | 'sala' | 'materiais' | 'alunos' | 'progresso'
+
+export type MaterialKind = 'pdf' | 'image' | 'slides' | 'link'
+
+export interface LessonMaterial {
+  id: string
+  title: string
+  description: string
+  kind: MaterialKind
+  storageType: 'local-file' | 'external-url'
+  externalUrl?: string
+  fileName?: string
+  fileSizeBytes?: number
+  mimeType?: string
+  studentId?: string
+  trackId?: string
+  lessonCode?: string
+  createdAt: string
+}
+
+export type ClassroomProvider = 'jitsi' | 'google-meet'
+
+export interface ClassroomGroup {
+  id: string
+  name: string
+  level: StudentCefrLevel
+  schedule: string
+  conditions: string
+  maxStudents: number
+  status: ClassroomGroupStatus
+  studentIds: string[]
+  trackId: string
+  roomSlug: string
+  provider: ClassroomProvider
+  customMeetingUrl: string
+}
 
 export interface ExpressionItem {
   id: string
@@ -56,9 +100,51 @@ export interface FlashcardItem {
 
 export interface StudentProgress {
   completedLessonIds: string[]
+  completedCatalogLessonIds: string[]
   masteredFlashcardIds: string[]
   quizBestScore: number | null
   quizAttempts: number
   totalXp: number
   studyDaysCompleted: string[]
+}
+
+export interface StudentRecord {
+  id: string
+  name: string
+  username: string
+  password: string
+  level: StudentCefrLevel
+  goal: string
+  nextClass: string
+  conditions?: string
+  statusReason?: string
+  notes: string
+  status: StudentStatus
+  source: 'chatgpt' | 'manual' | 'preset'
+  assignedTrackIds: string[]
+  customMeetingUrl?: string
+  updatedAt: string
+}
+
+export interface AuthSession {
+  role: UserRole
+  userId: string
+  displayName: string
+  username: string
+  studentId?: string
+  assignedTrackIds?: string[]
+  provider: 'local' | 'supabase'
+}
+
+export interface BookingConfig {
+  whatsappNumber: string
+  bookingUrl: string
+}
+
+export interface BookingDraft {
+  studentName: string
+  level: StudentCefrLevel | 'Ainda não sei'
+  goal: string
+  preferredSchedule: string
+  notes: string
 }
