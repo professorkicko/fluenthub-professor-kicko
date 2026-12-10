@@ -131,4 +131,26 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(cardScheduleButton!)
     expect(screen.getByLabelText(/Seu nome/i)).toHaveValue('Pedro')
   })
+
+  it('browses, searches, completes, and schedules lessons from the 435-lesson catalog', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: /Abrir acervo completo/i }))
+    expect(screen.getByText(/435 aulas em 17 trilhas/i)).toBeInTheDocument()
+
+    const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
+    await user.type(searchInput, 'HACCP')
+    expect(screen.getByText(/10B\. HACCP Vocabulary/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Abrir ficha/i }))
+    expect(screen.getByText(/GAS-10B/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Marcar como concluída \(\+30 XP\)/i }))
+    expect(screen.getByTitle(/Ver meu progresso detalhado/i)).toHaveTextContent('30 XP')
+
+    await user.click(screen.getByRole('button', { name: /Agendar esta aula/i }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Objetivo principal/i)).toHaveValue('GAS-10B · HACCP Vocabulary')
+  })
 })

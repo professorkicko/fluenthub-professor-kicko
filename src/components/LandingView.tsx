@@ -1,5 +1,11 @@
 import { ArrowRight, Calendar, CheckCircle2, Clock, Headphones, Sparkles } from 'lucide-react'
 import heroStudioImg from '../assets/hero-studio.jpg'
+import {
+  CATALOG_LESSONS,
+  CATALOG_TRACKS,
+  TEACHING_LINES,
+  type TeachingLineId,
+} from '../data/catalog'
 import { LESSONS } from '../data/curriculum'
 import type { NavigationTab } from '../types/learning'
 
@@ -7,6 +13,7 @@ interface LandingViewProps {
   completedLessonIds: string[]
   onNavigate: (tab: NavigationTab) => void
   onOpenLesson: (lessonId: string) => void
+  onOpenCatalog: (lineId?: 'ALL' | TeachingLineId) => void
   onStartQuiz: () => void
   onOpenBooking: () => void
 }
@@ -22,7 +29,7 @@ const METHODOLOGY_STEPS = [
     index: '02',
     title: 'Escuta ativa e pronúncia',
     description:
-      'Cada frase vem com transcrição fonética (IPA) e reprodução de áudio em velocidade normal (1.0x) ou cadenciada (0.75x) para destravar o ouvido.',
+      'Cada frase vem com reprodução de áudio em velocidade normal (1.0x) ou cadenciada (0.75x) e apoio fonético para destravar o ouvido.',
   },
   {
     index: '03',
@@ -36,6 +43,7 @@ export function LandingView({
   completedLessonIds,
   onNavigate,
   onOpenLesson,
+  onOpenCatalog,
   onStartQuiz,
   onOpenBooking,
 }: LandingViewProps) {
@@ -56,8 +64,8 @@ export function LandingView({
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[var(--color-slate-muted)] sm:text-lg">
-              Uma plataforma organizada em trilhas do A2 ao B2 para brasileiros que querem entender
-              nativos, evitar falsos cognatos e ganhar confiança em viagens, entrevistas e reuniões.
+              Uma plataforma organizada em {CATALOG_TRACKS.length} trilhas do A1 ao C1 — do curso
+              completo a gastronomia, farmácia, música, viagens, Kids e microaulas diárias.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -96,21 +104,21 @@ export function LandingView({
               <div>
                 <dt className="text-xs font-medium text-[var(--color-slate-muted)]">Currículo</dt>
                 <dd className="mt-1 font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">
-                  A2 → B2
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-[var(--color-slate-muted)]">Prática</dt>
-                <dd className="mt-1 font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">
-                  Áudio + IPA
+                  A1 → C1
                 </dd>
               </div>
               <div>
                 <dt className="text-xs font-medium text-[var(--color-slate-muted)]">
-                  Progresso salvo
+                  Acervo planejado
                 </dt>
                 <dd className="mt-1 font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">
-                  100% local
+                  {CATALOG_LESSONS.length} aulas
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-[var(--color-slate-muted)]">Trilhas</dt>
+                <dd className="mt-1 font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">
+                  {CATALOG_TRACKS.length} cursos
                 </dd>
               </div>
             </dl>
@@ -125,10 +133,10 @@ export function LandingView({
               />
               <figcaption className="flex flex-wrap items-center justify-between gap-2 px-3 pb-1.5 pt-3.5 text-xs text-[var(--color-slate-muted)]">
                 <span className="font-medium text-[var(--color-ink)]">
-                  Método FluentHub · Estudo guiado em blocos de 15 minutos
+                  Biblioteca Pedagógica · Professor Kicko
                 </span>
                 <span className="font-[var(--font-mono)] text-[var(--color-forest)]">
-                  6 aulas · 10 flashcards · 8 questões
+                  {CATALOG_LESSONS.length} aulas · 6 linhas de ensino
                 </span>
               </figcaption>
             </figure>
@@ -164,15 +172,77 @@ export function LandingView({
         </div>
       </section>
 
-      {/* Featured Lessons Preview */}
+      {/* 6 Teaching Lines — Full Planned Catalog */}
+      <section className="mx-auto max-w-6xl px-5 sm:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-forest)]">
+              Biblioteca Pedagógica Central
+            </p>
+            <h2 className="mt-2 text-3xl font-semibold text-[var(--color-ink)]">
+              6 linhas de ensino · {CATALOG_LESSONS.length} aulas planejadas
+            </h2>
+          </div>
+
+          <button
+            id="landing-open-full-catalog"
+            type="button"
+            onClick={() => onOpenCatalog('ALL')}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-ink)] underline decoration-[var(--color-terracotta)] decoration-2 underline-offset-4 transition-colors hover:text-[var(--color-terracotta)]"
+          >
+            Abrir acervo completo
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {TEACHING_LINES.map((line) => {
+            const count = CATALOG_LESSONS.filter((item) => item.lineId === line.id).length
+            return (
+              <button
+                key={line.id}
+                id={`landing-line-${line.id}`}
+                type="button"
+                onClick={() => onOpenCatalog(line.id)}
+                className="editorial-card editorial-card-interactive flex flex-col justify-between rounded-2xl p-6 text-left"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-[var(--color-ivory-deep)] px-3 py-1 font-[var(--font-mono)] text-xs font-semibold text-[var(--color-ink)]">
+                      {line.levelRange}
+                    </span>
+                    <span className="font-[var(--font-mono)] text-xs font-semibold text-[var(--color-forest)]">
+                      {count} aulas
+                    </span>
+                  </div>
+
+                  <h3 className="mt-4 text-xl font-semibold text-[var(--color-ink)]">
+                    {line.name}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--color-slate-muted)]">
+                    {line.subtitle}
+                  </p>
+                </div>
+
+                <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-terracotta)]">
+                  Explorar linha
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* Featured Studio Lessons Preview */}
       <section className="mx-auto max-w-6xl px-5 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-terracotta)]">
-              Comece por aqui
+              Estúdio guiado com IPA + Checkpoint
             </p>
             <h2 className="mt-2 text-3xl font-semibold text-[var(--color-ink)]">
-              Primeiras aulas da trilha
+              Primeiras aulas da trilha interativa
             </h2>
           </div>
 
@@ -182,7 +252,7 @@ export function LandingView({
             onClick={() => onNavigate('aulas')}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-ink)] underline decoration-[var(--color-terracotta)] decoration-2 underline-offset-4 transition-colors hover:text-[var(--color-terracotta)]"
           >
-            Ver todas as {LESSONS.length} aulas
+            Ver todas as {LESSONS.length} aulas guiadas
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

@@ -3,9 +3,11 @@ import { FLASHCARDS, LESSONS } from '../data/curriculum'
 import type { StudentProgress } from '../types/learning'
 
 export const STORAGE_KEY = 'fluenthub_professor_kicko_progress_v1'
+export const CATALOG_LESSON_XP = 30
 
 export const INITIAL_PROGRESS: StudentProgress = {
   completedLessonIds: [],
+  completedCatalogLessonIds: [],
   masteredFlashcardIds: [],
   quizBestScore: null,
   quizAttempts: 0,
@@ -26,6 +28,9 @@ function loadProgress(): StudentProgress {
     const parsed = JSON.parse(raw) as Partial<StudentProgress>
     return {
       completedLessonIds: Array.isArray(parsed.completedLessonIds) ? parsed.completedLessonIds : [],
+      completedCatalogLessonIds: Array.isArray(parsed.completedCatalogLessonIds)
+        ? parsed.completedCatalogLessonIds
+        : [],
       masteredFlashcardIds: Array.isArray(parsed.masteredFlashcardIds)
         ? parsed.masteredFlashcardIds
         : [],
@@ -102,6 +107,26 @@ export function useStudentProgress() {
     })
   }, [])
 
+  const toggleCatalogLessonComplete = useCallback((catalogLessonId: string) => {
+    setProgress((prev) => {
+      const alreadyDone = prev.completedCatalogLessonIds.includes(catalogLessonId)
+      const completedCatalogLessonIds = alreadyDone
+        ? prev.completedCatalogLessonIds.filter((id) => id !== catalogLessonId)
+        : [...prev.completedCatalogLessonIds, catalogLessonId]
+
+      const totalXp = Math.max(
+        0,
+        prev.totalXp + (alreadyDone ? -CATALOG_LESSON_XP : CATALOG_LESSON_XP),
+      )
+
+      return {
+        ...prev,
+        completedCatalogLessonIds,
+        totalXp,
+      }
+    })
+  }, [])
+
   const toggleFlashcardMastered = useCallback((cardId: string, mastered: boolean) => {
     setProgress((prev) => {
       const exists = prev.masteredFlashcardIds.includes(cardId)
@@ -151,6 +176,7 @@ export function useStudentProgress() {
     progress,
     readiness: getCefrReadiness(progress),
     toggleLessonComplete,
+    toggleCatalogLessonComplete,
     toggleFlashcardMastered,
     recordQuizResult,
     toggleStudyDay,

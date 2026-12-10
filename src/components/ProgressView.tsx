@@ -101,6 +101,11 @@ export function ProgressView({
           <p className="mt-3 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-ink)]">
             {progress.completedLessonIds.length}/{LESSONS.length}
           </p>
+          {progress.completedCatalogLessonIds.length > 0 && (
+            <p className="mt-1 font-[var(--font-mono)] text-[11px] text-[var(--color-forest)]">
+              +{progress.completedCatalogLessonIds.length} no acervo completo
+            </p>
+          )}
         </div>
 
         <div className="editorial-card rounded-2xl p-5">

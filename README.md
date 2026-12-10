@@ -8,7 +8,9 @@ Plataforma web de ensino de inglês do **Professor Kicko**, organizada em trilha
 ## Funcionalidades
 
 - **Landing editorial**: apresentação do método FluentHub e acesso rápido às primeiras aulas e ao diagnóstico.
-- **Trilhas & Aulas Interativas**: 6 aulas estruturadas (`A2`, `B1` e `B2`) com filtro por nível, áudio em velocidade normal (`1.0x`) ou lenta (`0.75x`), nota do Professor Kicko e checkpoint prático.
+- **Trilhas & Aulas Interativas**:
+  - **Estúdio Guiado**: 6 aulas aprofundadas (`A2`, `B1` e `B2`) com filtro por nível, áudio (`1.0x` / `0.75x`), fonética IPA, nota do Professor Kicko e checkpoint prático.
+  - **Biblioteca Pedagógica Completa (435 aulas · 17 trilhas · 6 linhas de ensino)**: todo o catálogo planejado do Professor Kicko do **A1 ao C1** (Curso Gravado 120 aulas, Gastronomia, Farmácia & Universitário, Conversação Real Life, Músicos, Construção/EUA, Eventos/Roadie, Viagens, Kids Science Detectives, Mentoria B1/B2, Inglês na Prática e Curiosidades), com códigos individuais (`BAS-01`, `GAS-10B`, etc.), busca, pronúncia em áudio, marcação de conclusão (`+30 XP`) e agendamento direto por aula.
 - **Centro de Prática**:
   - **Quiz comentado**: 8 questões com correção imediata, áudio da resposta e explicação detalhada.
   - **Flashcards (Active Recall)**: 10 cartões com pronúncia, exemplos reais e filtro para focar nos itens ainda não dominados.

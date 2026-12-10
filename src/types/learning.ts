@@ -60,6 +60,7 @@ export interface FlashcardItem {
 
 export interface StudentProgress {
   completedLessonIds: string[]
+  completedCatalogLessonIds: string[]
   masteredFlashcardIds: string[]
   quizBestScore: number | null
   quizAttempts: number
