@@ -3,6 +3,8 @@ import {
   Check,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   Pencil,
@@ -42,7 +44,7 @@ interface StudentsViewProps {
   onAddStudent: (student: ParsedStudentInput) => void
   onUpdateStudent: (id: string, patch: Partial<ParsedStudentInput>) => void
   onRemoveStudent: (id: string) => void
-  onRegenerateAccessCode: (id: string) => void
+  onRegeneratePassword: (id: string) => void
   onImportStudents: (incoming: ParsedStudentInput[]) => { added: number; updated: number }
   onScheduleForStudent: (draft: Partial<BookingDraft>) => void
 }
@@ -66,13 +68,14 @@ const STATUS_LABELS: Record<StudentStatus, { label: string; className: string }>
 
 const EMPTY_FORM: ParsedStudentInput = {
   name: '',
+  username: '',
+  password: '',
   level: 'B1',
   goal: '',
   nextClass: '',
   notes: '',
   status: 'ativo',
   source: 'manual',
-  accessCode: '',
   assignedTrackIds: ['gravado-basico'],
 }
 
@@ -83,7 +86,7 @@ export function StudentsView({
   onAddStudent,
   onUpdateStudent,
   onRemoveStudent,
-  onRegenerateAccessCode,
+  onRegeneratePassword,
   onImportStudents,
   onScheduleForStudent,
 }: StudentsViewProps) {
@@ -97,6 +100,7 @@ export function StudentsView({
   const [chatGptPaste, setChatGptPaste] = useState('')
   const [promptCopied, setPromptCopied] = useState(false)
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null)
+  const [revealedPasswordIds, setRevealedPasswordIds] = useState<string[]>([])
   const [importFeedback, setImportFeedback] = useState<string | null>(null)
   const [newPinInput, setNewPinInput] = useState('')
   const [pinSaved, setPinSaved] = useState(false)
@@ -111,8 +115,8 @@ export function StudentsView({
       const matchesQuery =
         !query ||
         student.name.toLowerCase().includes(query) ||
+        student.username.toLowerCase().includes(query) ||
         student.goal.toLowerCase().includes(query) ||
-        student.accessCode.toLowerCase().includes(query) ||
         student.notes.toLowerCase().includes(query)
       return matchesLevel && matchesQuery
     })
@@ -127,7 +131,7 @@ export function StudentsView({
             Área restrita ao Professor Kicko
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)]">
-            O gerenciamento de alunos, códigos individuais de acesso e trilhas atribuídas é visível
+            O gerenciamento de alunos, logins, senhas individuais e trilhas exclusivas é visível
             apenas quando você entra com o login de Professor.
           </p>
           <button
@@ -146,6 +150,12 @@ export function StudentsView({
   const activeCount = students.filter((s) => s.status === 'ativo').length
   const trialCount = students.filter((s) => s.status === 'trial').length
   const totalAssignedTracks = new Set(students.flatMap((s) => s.assignedTrackIds)).size
+
+  const toggleRevealPassword = (studentId: string) => {
+    setRevealedPasswordIds((prev) =>
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId],
+    )
+  }
 
   const handleCopyPrompt = async () => {
     try {
@@ -173,7 +183,7 @@ export function StudentsView({
     if (parsedPreview.length === 0) return
     const result = onImportStudents(parsedPreview)
     setImportFeedback(
-      `Importação concluída: ${result.added} novo(s) aluno(s) (com código individual gerado) e ${result.updated} atualizado(s).`,
+      `Importação concluída: ${result.added} novo(s) aluno(s) (com login e senha individuais gerados) e ${result.updated} atualizado(s).`,
     )
     setChatGptPaste('')
     setShowImportPanel(false)
@@ -190,13 +200,14 @@ export function StudentsView({
     setEditingId(student.id)
     setFormState({
       name: student.name,
+      username: student.username,
+      password: student.password,
       level: student.level,
       goal: student.goal,
       nextClass: student.nextClass,
       notes: student.notes,
       status: student.status,
       source: student.source,
-      accessCode: student.accessCode,
       assignedTrackIds: student.assignedTrackIds,
     })
     setShowFormPanel(true)
@@ -294,20 +305,20 @@ export function StudentsView({
         <div className="max-w-2xl">
           <div className="flex flex-wrap items-center gap-2.5">
             <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-terracotta)]">
-              Painel do Professor Kicko
+              Painel Exclusivo · Professor Kicko
             </p>
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-forest)]">
               <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-              Acessos individuais ativos · pronto para Supabase
+              Login e senha por aluno · isolamento ativo
             </span>
           </div>
           <h1 className="mt-2 text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">
             Alunos &amp; Turmas
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)]">
-            Cada aluno possui um <strong>código de acesso exclusivo</strong> vinculado à sua trilha.
-            Clique em <strong>Copiar convite</strong> para enviar o link pronto de login no WhatsApp
-            ou importe novos alunos direto do ChatGPT.
+            Cada aluno entra com seu próprio <strong>login e senha</strong> e acessa exclusivamente
+            suas próprias aulas — somente você (Professor) enxerga o acervo completo de 435 aulas e
+            esta gestão.
           </p>
         </div>
 
@@ -382,12 +393,12 @@ export function StudentsView({
         <div className="editorial-card mt-6 grid gap-6 rounded-3xl p-6 md:grid-cols-2">
           <form onSubmit={handleSaveTeacherPin} className="space-y-3">
             <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-terracotta)]">
-              Alterar PIN do Professor
+              Alterar Senha do Professor
             </p>
             <p className="text-xs leading-relaxed text-[var(--color-slate-muted)]">
-              Personalize a senha de acesso do Professor neste navegador (mínimo 4 caracteres) ou
-              defina <code className="font-[var(--font-mono)]">VITE_TEACHER_PIN</code> nas variáveis
-              do GitHub Actions.
+              Personalize sua senha de Professor neste navegador (mínimo 4 caracteres) ou defina{' '}
+              <code className="font-[var(--font-mono)]">VITE_TEACHER_PIN</code> nas variáveis do
+              GitHub Actions.
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -397,7 +408,7 @@ export function StudentsView({
                 required
                 value={newPinInput}
                 onChange={(event) => setNewPinInput(event.target.value)}
-                placeholder="Novo PIN do professor"
+                placeholder="Nova senha do professor"
                 className="flex-1 rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2 text-xs outline-none focus:border-[var(--color-terracotta)]"
               />
               <button
@@ -405,19 +416,19 @@ export function StudentsView({
                 type="submit"
                 className="rounded-full bg-[var(--color-ink)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-terracotta)]"
               >
-                Atualizar PIN
+                Atualizar senha
               </button>
             </div>
             {pinSaved && (
               <p className="text-xs font-semibold text-[var(--color-forest)]">
-                PIN do Professor atualizado!
+                Senha do Professor atualizada!
               </p>
             )}
           </form>
 
           <div className="space-y-2 border-t border-[var(--color-hairline)] pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
             <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-forest)]">
-              Pronto para Supabase (Nuvem)
+              Segurança em Nuvem (Supabase)
             </p>
             <p className="text-xs leading-relaxed text-[var(--color-slate-muted)]">
               Status atual:{' '}
@@ -426,11 +437,9 @@ export function StudentsView({
                   ? 'Conectado ao Supabase'
                   : 'Modo Portal Local (GitHub Pages)'}
               </strong>
-              . Quando quiser sincronizar login e progresso entre celular e PC, basta criar um
-              projeto gratuito no Supabase, rodar{' '}
-              <code className="font-[var(--font-mono)]">supabase/schema.sql</code> e configurar{' '}
-              <code className="font-[var(--font-mono)]">VITE_SUPABASE_URL</code> e{' '}
-              <code className="font-[var(--font-mono)]">VITE_SUPABASE_ANON_KEY</code>.
+              . Para proteção criptográfica real no servidor (onde nem o código-fonte do navegador
+              contém aulas de outros alunos) e sincronização entre dispositivos, basta ativar o
+              Supabase com <code className="font-[var(--font-mono)]">supabase/schema.sql</code>.
             </p>
           </div>
         </div>
@@ -462,8 +471,8 @@ export function StudentsView({
                 Importar novos alunos do ChatGPT
               </h2>
               <p className="mt-1.5 text-sm text-[var(--color-slate-muted)]">
-                Cada aluno importado recebe automaticamente um <strong>código de acesso</strong>{' '}
-                para entrar na plataforma.
+                Cada aluno importado recebe automaticamente um <strong>login e senha</strong>{' '}
+                individuais para entrar apenas nas próprias aulas.
               </p>
             </div>
 
@@ -532,7 +541,7 @@ export function StudentsView({
         <form onSubmit={handleSubmitForm} className="editorial-card mt-6 rounded-3xl p-6 sm:p-8">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-2xl font-semibold text-[var(--color-ink)]">
-              {editingId ? 'Editar aluno e acesso' : 'Cadastrar novo aluno'}
+              {editingId ? 'Editar aluno, login e senha' : 'Cadastrar novo aluno'}
             </h2>
             <button
               type="button"
@@ -606,26 +615,41 @@ export function StudentsView({
             </label>
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-[var(--color-ink)]">
-                Código de acesso individual
+                Login individual (usuário)
               </span>
               <input
-                id="student-form-access-code"
+                id="student-form-username"
                 type="text"
-                value={formState.accessCode ?? ''}
+                value={formState.username ?? ''}
                 onChange={(event) =>
-                  setFormState((prev) => ({
-                    ...prev,
-                    accessCode: event.target.value.toUpperCase(),
-                  }))
+                  setFormState((prev) => ({ ...prev, username: event.target.value.toLowerCase() }))
                 }
-                placeholder="Gerado automaticamente"
-                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 font-[var(--font-mono)] text-xs uppercase outline-none focus:border-[var(--color-terracotta)]"
+                placeholder="Gerado automaticamente (ex.: rafael)"
+                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 font-[var(--font-mono)] text-xs outline-none focus:border-[var(--color-terracotta)]"
               />
             </label>
 
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--color-ink)]">
+                Senha individual
+              </span>
+              <input
+                id="student-form-password"
+                type="text"
+                value={formState.password ?? ''}
+                onChange={(event) =>
+                  setFormState((prev) => ({ ...prev, password: event.target.value }))
+                }
+                placeholder="Gerada automaticamente"
+                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 font-[var(--font-mono)] text-xs outline-none focus:border-[var(--color-terracotta)]"
+              />
+            </label>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-[var(--color-ink)]">Objetivo / Foco</span>
               <input
@@ -657,7 +681,7 @@ export function StudentsView({
 
           <div className="mt-4 space-y-2">
             <span className="block text-xs font-semibold text-[var(--color-ink)]">
-              Trilhas liberadas para este aluno
+              Trilha(s) exclusiva(s) liberada(s) para este aluno
             </span>
             <div className="flex flex-wrap gap-1.5">
               {CATALOG_TRACKS.map((track) => {
@@ -716,7 +740,7 @@ export function StudentsView({
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="editorial-card rounded-2xl p-5">
           <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-            Alunos com acesso
+            Alunos com login
           </span>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-ink)]">
             {students.length}
@@ -738,7 +762,7 @@ export function StudentsView({
         </div>
         <div className="editorial-card rounded-2xl p-5">
           <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-            Trilhas atribuídas
+            Trilhas exclusivas
           </span>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-terracotta)]">
             {totalAssignedTracks}
@@ -758,7 +782,7 @@ export function StudentsView({
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por nome, código ou trilha..."
+            placeholder="Buscar por nome, login ou trilha..."
             className="w-full rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-2.5 pl-10 pr-4 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
           />
         </div>
@@ -807,6 +831,8 @@ export function StudentsView({
           const assignedTracks = CATALOG_TRACKS.filter((t) =>
             student.assignedTrackIds.includes(t.id),
           )
+          const isPasswordVisible = revealedPasswordIds.includes(student.id)
+
           return (
             <article
               key={student.id}
@@ -837,26 +863,59 @@ export function StudentsView({
                   {student.goal}
                 </p>
 
-                {/* Individual Access Code Box */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-3.5 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <KeyRound
-                      className="h-3.5 w-3.5 text-[var(--color-forest)]"
-                      aria-hidden="true"
-                    />
-                    <span className="text-[11px] font-medium text-[var(--color-slate-muted)]">
-                      Código:
-                    </span>
-                    <code className="font-[var(--font-mono)] text-xs font-semibold text-[var(--color-ink)]">
-                      {student.accessCode}
-                    </code>
+                {/* Individual Login + Password Box */}
+                <div className="mt-4 space-y-2 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-3.5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span>
+                        <span className="text-[var(--color-slate-muted)]">Login: </span>
+                        <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
+                          {student.username}
+                        </code>
+                      </span>
+                      <span>
+                        <span className="text-[var(--color-slate-muted)]">Senha: </span>
+                        <code className="font-[var(--font-mono)] font-semibold text-[var(--color-forest)]">
+                          {isPasswordVisible ? student.password : '••••••••'}
+                        </code>
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleRevealPassword(student.id)}
+                        title={isPasswordVisible ? 'Ocultar senha' : 'Ver senha'}
+                        aria-label={
+                          isPasswordVisible
+                            ? `Ocultar senha de ${student.name}`
+                            : `Mostrar senha de ${student.name}`
+                        }
+                        className="rounded-full p-1 text-[var(--color-slate-muted)] hover:bg-[var(--color-chalk)] hover:text-[var(--color-ink)]"
+                      >
+                        {isPasswordVisible ? (
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRegeneratePassword(student.id)}
+                        title="Gerar nova senha"
+                        aria-label={`Gerar nova senha para ${student.name}`}
+                        className="rounded-full p-1 text-[var(--color-slate-muted)] hover:bg-[var(--color-chalk)] hover:text-[var(--color-ink)]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex justify-end border-t border-[var(--color-hairline)] pt-2">
                     <button
                       type="button"
                       onClick={() => handleCopyInvite(student)}
-                      className="inline-flex items-center gap-1 rounded-full bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs hover:bg-[var(--color-ivory-deep)]"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-chalk)] px-3 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs hover:bg-[var(--color-ivory-deep)]"
                     >
                       {copiedInviteId === student.id ? (
                         <>
@@ -864,23 +923,14 @@ export function StudentsView({
                             className="h-3 w-3 text-[var(--color-forest)]"
                             aria-hidden="true"
                           />
-                          Convite copiado
+                          Login e senha copiados
                         </>
                       ) : (
                         <>
                           <Share2 className="h-3 w-3" aria-hidden="true" />
-                          Copiar convite
+                          Copiar convite (login + senha)
                         </>
                       )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRegenerateAccessCode(student.id)}
-                      title="Gerar novo código de acesso"
-                      aria-label={`Gerar novo código para ${student.name}`}
-                      className="rounded-full p-1 text-[var(--color-slate-muted)] hover:bg-[var(--color-chalk)] hover:text-[var(--color-ink)]"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>

@@ -1,4 +1,4 @@
-import { GraduationCap, KeyRound, Lock, ShieldCheck, User, X } from 'lucide-react'
+import { Eye, EyeOff, GraduationCap, Lock, ShieldCheck, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
   DEFAULT_TEACHER_PIN,
@@ -11,7 +11,6 @@ import type { AuthSession, StudentRecord } from '../types/learning'
 interface LoginModalProps {
   isOpen: boolean
   initialRole?: 'student' | 'teacher'
-  initialCode?: string
   students: StudentRecord[]
   onAuthenticated: (session: AuthSession) => void
   onClose: () => void
@@ -20,15 +19,17 @@ interface LoginModalProps {
 export function LoginModal({
   isOpen,
   initialRole = 'student',
-  initialCode = '',
   students,
   onAuthenticated,
   onClose,
 }: LoginModalProps) {
   const [roleTab, setRoleTab] = useState<'student' | 'teacher'>(initialRole)
-  const [studentCode, setStudentCode] = useState(initialCode)
+  const [studentUsername, setStudentUsername] = useState('')
+  const [studentPassword, setStudentPassword] = useState('')
+  const [showStudentPassword, setShowStudentPassword] = useState(false)
   const [teacherId, setTeacherId] = useState('professorkicko')
   const [teacherPin, setTeacherPin] = useState('')
+  const [showTeacherPin, setShowTeacherPin] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   useEffect(() => {
@@ -47,10 +48,10 @@ export function LoginModal({
   const handleStudentSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     setErrorMessage(null)
-    const session = authenticateStudent(studentCode, students)
+    const session = authenticateStudent(studentUsername, studentPassword, students)
     if (!session) {
       setErrorMessage(
-        'Código de acesso não encontrado. Confira o código enviado pelo Professor Kicko (ex.: AMANDA-GAS).',
+        'Login ou senha incorretos. Confira as credenciais individuais enviadas pelo Professor Kicko.',
       )
       return
     }
@@ -63,7 +64,7 @@ export function LoginModal({
     setErrorMessage(null)
     const session = authenticateTeacher(teacherId, teacherPin)
     if (!session) {
-      setErrorMessage('Usuário ou senha do professor inválidos. Verifique e tente novamente.')
+      setErrorMessage('Login ou senha do professor inválidos. Verifique e tente novamente.')
       return
     }
     onAuthenticated(session)
@@ -85,7 +86,7 @@ export function LoginModal({
         <div className="flex items-start justify-between gap-4 border-b border-[var(--color-hairline)] pb-5">
           <div>
             <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-terracotta)]">
-              Acesso individual · FluentHub
+              Acesso privado · FluentHub
             </p>
             <h2
               id="login-modal-title"
@@ -162,29 +163,59 @@ export function LoginModal({
         {roleTab === 'student' ? (
           <form onSubmit={handleStudentSubmit} className="mt-5 space-y-4">
             <p className="text-xs leading-relaxed text-[var(--color-slate-muted)]">
-              Digite o <strong>código individual</strong> enviado pelo Professor Kicko para abrir
-              sua trilha exclusiva, áudios e progresso pessoal.
+              Entre com seu <strong>login e senha individuais</strong> para acessar exclusivamente
+              as suas aulas, áudios e progresso pessoal.
             </p>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--color-ink)]">
-                Código de acesso do aluno
-              </span>
+              <span className="text-xs font-semibold text-[var(--color-ink)]">Login do aluno</span>
               <div className="relative">
-                <KeyRound
+                <User
                   className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
                   aria-hidden="true"
                 />
                 <input
-                  id="login-student-code"
+                  id="login-student-username"
                   type="text"
                   required
-                  autoComplete="off"
-                  value={studentCode}
-                  onChange={(event) => setStudentCode(event.target.value.toUpperCase())}
-                  placeholder="Ex.: AMANDA-GAS"
-                  className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 py-2.5 pl-10 pr-4 font-[var(--font-mono)] text-sm uppercase tracking-wider text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+                  autoComplete="username"
+                  value={studentUsername}
+                  onChange={(event) => setStudentUsername(event.target.value)}
+                  placeholder="Ex.: amanda"
+                  className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 py-2.5 pl-10 pr-4 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
                 />
+              </div>
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--color-ink)]">Senha do aluno</span>
+              <div className="relative">
+                <Lock
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="login-student-password"
+                  type={showStudentPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={studentPassword}
+                  onChange={(event) => setStudentPassword(event.target.value)}
+                  placeholder="Digite sua senha individual"
+                  className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 py-2.5 pl-10 pr-10 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowStudentPassword((prev) => !prev)}
+                  aria-label={showStudentPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
+                >
+                  {showStudentPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </label>
 
@@ -193,24 +224,25 @@ export function LoginModal({
               type="submit"
               className="w-full rounded-full bg-[var(--color-terracotta)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
             >
-              Acessar minhas aulas
+              Entrar nas minhas aulas
             </button>
           </form>
         ) : (
           <form onSubmit={handleTeacherSubmit} className="mt-5 space-y-4">
             <p className="text-xs leading-relaxed text-[var(--color-slate-muted)]">
-              Acesse o painel completo do <strong>Professor Kicko</strong> para gerenciar os 10
-              alunos, códigos de acesso, importador do ChatGPT e todas as 435 aulas.
+              Acesso exclusivo do <strong>Professor Kicko</strong> ao acervo completo (435 aulas) e
+              ao painel de gerenciamento de alunos, logins e senhas.
             </p>
 
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-[var(--color-ink)]">
-                Usuário do professor
+                Login do professor
               </span>
               <input
                 id="login-teacher-id"
                 type="text"
                 required
+                autoComplete="username"
                 value={teacherId}
                 onChange={(event) => setTeacherId(event.target.value)}
                 placeholder="professorkicko"
@@ -220,7 +252,7 @@ export function LoginModal({
 
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-[var(--color-ink)]">
-                PIN / Senha do professor
+                Senha do professor
               </span>
               <div className="relative">
                 <Lock
@@ -229,13 +261,26 @@ export function LoginModal({
                 />
                 <input
                   id="login-teacher-pin"
-                  type="password"
+                  type={showTeacherPin ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={teacherPin}
                   onChange={(event) => setTeacherPin(event.target.value)}
-                  placeholder="Digite seu PIN"
-                  className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 py-2.5 pl-10 pr-4 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+                  placeholder="Digite sua senha"
+                  className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 py-2.5 pl-10 pr-10 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowTeacherPin((prev) => !prev)}
+                  aria-label={showTeacherPin ? 'Ocultar senha' : 'Mostrar senha'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
+                >
+                  {showTeacherPin ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </label>
 
@@ -248,11 +293,11 @@ export function LoginModal({
             </button>
 
             <p className="rounded-xl bg-[var(--color-ivory)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--color-slate-muted)]">
-              Primeiro acesso: usuário{' '}
+              Primeiro acesso: login{' '}
               <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
                 professorkicko
               </code>{' '}
-              · PIN inicial{' '}
+              · senha inicial{' '}
               <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
                 {DEFAULT_TEACHER_PIN}
               </code>{' '}
@@ -266,7 +311,7 @@ export function LoginModal({
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--color-forest)]" aria-hidden="true" />
             {isSupabaseConfigured()
               ? 'Autenticação em nuvem (Supabase)'
-              : 'Modo Portal Local · pronto para Supabase'}
+              : 'Acesso por login e senha · pronto para Supabase'}
           </span>
         </div>
       </div>

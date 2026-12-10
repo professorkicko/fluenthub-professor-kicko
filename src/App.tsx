@@ -11,32 +11,14 @@ import { StudentsView } from './components/StudentsView'
 import type { TeachingLineId } from './data/catalog'
 import { useStudentProgress } from './hooks/useStudentProgress'
 import { useBookingConfig, useStudents } from './hooks/useStudents'
-import { authenticateStudent, loadSession, saveSession } from './services/authService'
+import { loadSession, saveSession } from './services/authService'
 import type { AuthSession, BookingDraft, NavigationTab } from './types/learning'
 
 export function App() {
-  const {
-    students,
-    addStudent,
-    updateStudent,
-    removeStudent,
-    regenerateAccessCode,
-    importStudents,
-  } = useStudents()
+  const { students, addStudent, updateStudent, removeStudent, regeneratePassword, importStudents } =
+    useStudents()
 
-  const [session, setSession] = useState<AuthSession | null>(() => {
-    if (typeof window !== 'undefined') {
-      const codeParam = new URLSearchParams(window.location.search).get('code')
-      if (codeParam) {
-        const autoSession = authenticateStudent(codeParam, students)
-        if (autoSession) {
-          saveSession(autoSession)
-          return autoSession
-        }
-      }
-    }
-    return loadSession()
-  })
+  const [session, setSession] = useState<AuthSession | null>(() => loadSession())
 
   const [activeTab, setActiveTab] = useState<NavigationTab>(() =>
     session?.role === 'student' ? 'aulas' : 'inicio',
@@ -57,7 +39,8 @@ export function App() {
   const [loginInitialRole, setLoginInitialRole] = useState<'student' | 'teacher'>('student')
   const [loginModalKey, setLoginModalKey] = useState(0)
 
-  // Keep student session synced with latest assigned tracks/name from teacher updates
+  const userRole: 'visitor' | 'student' | 'teacher' = session?.role ?? 'visitor'
+
   const activeStudentRecord =
     session?.role === 'student' ? (students.find((s) => s.id === session.studentId) ?? null) : null
 
@@ -83,7 +66,17 @@ export function App() {
     saveSession(session)
   }, [session])
 
+  const handleOpenLogin = (role: 'student' | 'teacher' = 'student') => {
+    setLoginInitialRole(role)
+    setLoginModalKey((prev) => prev + 1)
+    setLoginModalOpen(true)
+  }
+
   const handleNavigate = (tab: NavigationTab) => {
+    if (tab === 'alunos' && session?.role !== 'teacher') {
+      handleOpenLogin('teacher')
+      return
+    }
     setActiveTab(tab)
     if (tab !== 'aulas') {
       setSelectedLessonId(null)
@@ -103,9 +96,13 @@ export function App() {
   }
 
   const handleOpenCatalog = (lineId: 'ALL' | TeachingLineId = 'ALL') => {
+    if (!session) {
+      handleOpenLogin('student')
+      return
+    }
     setSelectedLessonId(null)
     setLessonsMode('catalog')
-    setCatalogLineFilter(lineId)
+    setCatalogLineFilter(session.role === 'teacher' ? lineId : 'ALL')
     setLessonsViewKey((prev) => prev + 1)
     setActiveTab('aulas')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -132,12 +129,6 @@ export function App() {
     setBookingDraft(prefilled)
     setBookingSessionId((prev) => prev + 1)
     setBookingModalOpen(true)
-  }
-
-  const handleOpenLogin = (role: 'student' | 'teacher' = 'student') => {
-    setLoginInitialRole(role)
-    setLoginModalKey((prev) => prev + 1)
-    setLoginModalOpen(true)
   }
 
   const handleAuthenticated = (nextSession: AuthSession) => {
@@ -195,6 +186,7 @@ export function App() {
           <LessonsView
             key={lessonsViewKey}
             selectedLessonId={selectedLessonId}
+            userRole={userRole}
             initialMode={lessonsMode}
             initialLineFilter={catalogLineFilter}
             allowedTrackIds={activeAllowedTracks}
@@ -205,6 +197,7 @@ export function App() {
             onToggleLessonComplete={toggleLessonComplete}
             onToggleCatalogLessonComplete={toggleCatalogLessonComplete}
             onScheduleLesson={(draft) => handleOpenBooking(draft)}
+            onRequireLogin={handleOpenLogin}
           />
         )}
 
@@ -226,7 +219,7 @@ export function App() {
             onAddStudent={addStudent}
             onUpdateStudent={updateStudent}
             onRemoveStudent={removeStudent}
-            onRegenerateAccessCode={regenerateAccessCode}
+            onRegeneratePassword={regeneratePassword}
             onImportStudents={importStudents}
             onScheduleForStudent={(draft) => handleOpenBooking(draft)}
           />

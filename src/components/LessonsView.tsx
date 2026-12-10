@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Lock,
   Quote,
   Sparkles,
   Volume2,
@@ -21,6 +22,7 @@ export type LessonsSectionMode = 'studio' | 'catalog'
 
 interface LessonsViewProps {
   selectedLessonId: string | null
+  userRole: 'visitor' | 'student' | 'teacher'
   initialMode?: LessonsSectionMode
   initialLineFilter?: 'ALL' | TeachingLineId
   allowedTrackIds?: string[]
@@ -31,6 +33,7 @@ interface LessonsViewProps {
   onToggleLessonComplete: (lessonId: string) => void
   onToggleCatalogLessonComplete: (lessonId: string) => void
   onScheduleLesson: (draft: Partial<BookingDraft>) => void
+  onRequireLogin: (role?: 'student' | 'teacher') => void
 }
 
 const LEVEL_FILTERS: { id: 'ALL' | CefrLevel; label: string }[] = [
@@ -328,6 +331,7 @@ function LessonDetail({
 
 export function LessonsView({
   selectedLessonId,
+  userRole,
   initialMode = 'studio',
   initialLineFilter = 'ALL',
   allowedTrackIds,
@@ -338,15 +342,20 @@ export function LessonsView({
   onToggleLessonComplete,
   onToggleCatalogLessonComplete,
   onScheduleLesson,
+  onRequireLogin,
 }: LessonsViewProps) {
-  const [sectionMode, setSectionMode] = useState<LessonsSectionMode>(initialMode)
+  const canOpenCatalog = userRole === 'teacher' || userRole === 'student'
+  const [sectionMode, setSectionMode] = useState<LessonsSectionMode>(
+    canOpenCatalog ? initialMode : 'studio',
+  )
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL')
 
-  const isStudentScoped = Boolean(allowedTrackIds && allowedTrackIds.length > 0)
+  const isStudentScoped = userRole === 'student'
   const scopedCatalogCount = useMemo(() => {
-    if (!allowedTrackIds || allowedTrackIds.length === 0) return CATALOG_LESSONS.length
+    if (userRole === 'teacher') return CATALOG_LESSONS.length
+    if (!allowedTrackIds || allowedTrackIds.length === 0) return 0
     return CATALOG_LESSONS.filter((lesson) => allowedTrackIds.includes(lesson.trackId)).length
-  }, [allowedTrackIds])
+  }, [userRole, allowedTrackIds])
 
   const activeLesson = useMemo(
     () => LESSONS.find((lesson) => lesson.id === selectedLessonId) ?? null,
@@ -383,17 +392,21 @@ export function LessonsView({
       <div className="flex flex-col justify-between gap-6 border-b border-[var(--color-hairline)] pb-8 lg:flex-row lg:items-end">
         <div className="max-w-2xl">
           <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-terracotta)]">
-            {isStudentScoped
-              ? `Portal do Aluno · ${studentDisplayName}`
-              : 'Currículo estruturado · Professor Kicko'}
+            {userRole === 'student'
+              ? `Portal Individual · ${studentDisplayName}`
+              : userRole === 'teacher'
+                ? 'Acesso Total do Professor · Professor Kicko'
+                : 'Aulas demonstrativas gratuitas · Professor Kicko'}
           </p>
           <h1 className="mt-2 text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">
-            {isStudentScoped ? 'Minhas Aulas & Trilhas' : 'Trilhas & Aulas Interativas'}
+            {userRole === 'student' ? 'Minhas Aulas Exclusivas' : 'Trilhas & Aulas Interativas'}
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)] sm:text-base">
-            {isStudentScoped
-              ? `Acesse sua trilha exclusiva (${scopedCatalogCount} aulas planejadas pelo Professor Kicko) e pratique também no estúdio guiado com IPA.`
-              : `Estude nas aulas guiadas com IPA e checkpoint ou navegue pela biblioteca pedagógica completa com todas as ${CATALOG_LESSONS.length} aulas planejadas do A1 ao C1.`}
+            {userRole === 'student'
+              ? `Você tem acesso exclusivo às suas ${scopedCatalogCount} aulas individuais planejadas pelo Professor Kicko, além das aulas demonstrativas do estúdio.`
+              : userRole === 'teacher'
+                ? `Como Professor, somente você tem acesso à biblioteca pedagógica completa com todas as ${CATALOG_LESSONS.length} aulas planejadas do A1 ao C1.`
+                : 'Experimente nossas 6 aulas guiadas gratuitas com áudio e fonética IPA. Alunos matriculados acessam suas trilhas individuais com login e senha.'}
           </p>
         </div>
 
@@ -417,32 +430,48 @@ export function LessonsView({
             <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Estúdio Guiado ({LESSONS.length})
           </button>
-          <button
-            id="lessons-mode-catalog"
-            type="button"
-            role="tab"
-            aria-selected={sectionMode === 'catalog'}
-            onClick={() => setSectionMode('catalog')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-              sectionMode === 'catalog'
-                ? 'bg-[var(--color-ink)] text-white'
-                : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            <BookMarked className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {isStudentScoped
-              ? `Minhas Aulas (${scopedCatalogCount})`
-              : `Acervo Completo (${CATALOG_LESSONS.length})`}
-          </button>
+
+          {userRole === 'visitor' ? (
+            <button
+              id="lessons-mode-locked"
+              type="button"
+              onClick={() => onRequireLogin('student')}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold text-[var(--color-slate-muted)] transition-colors hover:text-[var(--color-ink)] sm:text-sm"
+            >
+              <Lock
+                className="h-3.5 w-3.5 shrink-0 text-[var(--color-terracotta)]"
+                aria-hidden="true"
+              />
+              Área do Aluno (Entrar)
+            </button>
+          ) : (
+            <button
+              id="lessons-mode-catalog"
+              type="button"
+              role="tab"
+              aria-selected={sectionMode === 'catalog'}
+              onClick={() => setSectionMode('catalog')}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                sectionMode === 'catalog'
+                  ? 'bg-[var(--color-ink)] text-white'
+                  : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              <BookMarked className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {isStudentScoped
+                ? `Minhas Aulas (${scopedCatalogCount})`
+                : `Acervo Completo (${CATALOG_LESSONS.length})`}
+            </button>
+          )}
         </div>
       </div>
 
-      {sectionMode === 'catalog' ? (
+      {sectionMode === 'catalog' && canOpenCatalog ? (
         <div className="mt-8">
           <CatalogBrowser
             initialLineFilter={initialLineFilter}
-            allowedTrackIds={allowedTrackIds}
-            studentDisplayName={studentDisplayName}
+            allowedTrackIds={isStudentScoped ? (allowedTrackIds ?? []) : undefined}
+            studentDisplayName={isStudentScoped ? studentDisplayName : undefined}
             completedCatalogLessonIds={completedCatalogLessonIds}
             onToggleCatalogLessonComplete={onToggleCatalogLessonComplete}
             onScheduleLesson={onScheduleLesson}

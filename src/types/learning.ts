@@ -73,13 +73,14 @@ export interface StudentProgress {
 export interface StudentRecord {
   id: string
   name: string
+  username: string
+  password: string
   level: StudentCefrLevel
   goal: string
   nextClass: string
   notes: string
   status: StudentStatus
   source: 'chatgpt' | 'manual' | 'preset'
-  accessCode: string
   assignedTrackIds: string[]
   updatedAt: string
 }
@@ -88,8 +89,8 @@ export interface AuthSession {
   role: UserRole
   userId: string
   displayName: string
+  username: string
   studentId?: string
-  accessCode?: string
   assignedTrackIds?: string[]
   provider: 'local' | 'supabase'
 }

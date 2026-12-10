@@ -8,9 +8,10 @@ import type {
 
 export type ParsedStudentInput = Omit<
   StudentRecord,
-  'id' | 'updatedAt' | 'accessCode' | 'assignedTrackIds'
+  'id' | 'updatedAt' | 'username' | 'password' | 'assignedTrackIds'
 > & {
-  accessCode?: string
+  username?: string
+  password?: string
   assignedTrackIds?: string[]
 }
 

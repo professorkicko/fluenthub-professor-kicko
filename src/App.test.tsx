@@ -13,7 +13,8 @@ describe('FluentHub — Professor Kicko', () => {
     window.scrollTo = vi.fn()
   })
 
-  it('renders the editorial landing page with brand and primary CTAs', () => {
+  it('renders the editorial landing page and blocks visitors from the 435-lesson full catalog', async () => {
+    const user = userEvent.setup()
     render(<App />)
 
     expect(
@@ -21,11 +22,15 @@ describe('FluentHub — Professor Kicko', () => {
         name: /Inglês real para falar com clareza, não para decorar regras/i,
       }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Explorar trilhas gratuitas/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Testar meu nível agora/i })).toBeInTheDocument()
+
+    // Visitors clicking to open the catalog must be prompted to log in
+    await user.click(screen.getByRole('button', { name: /Entrar para acessar sua trilha/i }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Login do aluno/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Senha do aluno/i)).toBeInTheDocument()
   })
 
-  it('filters lessons by CEFR level and persists lesson completion XP', async () => {
+  it('filters free Studio lessons by CEFR level and persists lesson completion XP', async () => {
     const user = userEvent.setup()
     render(<App />)
 
@@ -33,6 +38,10 @@ describe('FluentHub — Professor Kicko', () => {
     expect(
       screen.getByRole('heading', { name: /Trilhas & Aulas Interativas/i }),
     ).toBeInTheDocument()
+
+    // Visitor sees locked button instead of 435-lesson catalog tab
+    expect(screen.queryByText(/Acervo Completo/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Área do Aluno \(Entrar\)/i })).toBeInTheDocument()
 
     // Filter to B2 lessons
     await user.click(screen.getByRole('tab', { name: /B2 · Fluência Profissional/i }))
@@ -56,11 +65,9 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Testar meu nível agora/i }))
     expect(screen.getByText(/Questão 1 de 8/i)).toBeInTheDocument()
 
-    // Answer question 1 correctly
     await user.click(screen.getByRole('button', { name: "Let's call it a day." }))
     expect(screen.getByText(/Comentário do Professor Kicko/i)).toBeInTheDocument()
 
-    // Switch to flashcards mode
     await user.click(screen.getByRole('tab', { name: /Flashcards/i }))
     await user.click(screen.getByRole('button', { name: /Mostrar resposta/i }))
     await user.click(screen.getByRole('button', { name: /Dominei \(\+15 XP\)/i }))
@@ -103,23 +110,20 @@ describe('FluentHub — Professor Kicko', () => {
     expect(whatsappLink).toHaveAttribute('href', expect.stringContaining('Gabriel'))
   })
 
-  it('logs in as Teacher to access all 10 students, import from ChatGPT, and schedule for a student', async () => {
+  it('grants ONLY the Teacher access to Alunos & Turmas and the full 435-lesson catalog', async () => {
     const user = userEvent.setup()
     render(<App />)
 
-    // Visitors should not see Alunos & Turmas tab
     expect(screen.queryByRole('button', { name: /Alunos & Turmas/i })).not.toBeInTheDocument()
 
-    // Open Teacher login
     await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
-    await user.type(screen.getByLabelText(/PIN \/ Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     expect(screen.getByRole('heading', { name: /Alunos & Turmas/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Amanda' })).toBeInTheDocument()
-    expect(screen.getByText('AMANDA-GAS')).toBeInTheDocument()
 
-    // Import an additional student from ChatGPT
+    // Import an additional student from ChatGPT and confirm login + password generated
     await user.click(screen.getAllByRole('button', { name: /Importar do ChatGPT/i })[0])
     const textarea = screen.getByPlaceholderText(/Cole aqui a resposta do ChatGPT/i)
     await user.type(
@@ -128,47 +132,60 @@ describe('FluentHub — Professor Kicko', () => {
     )
 
     await user.click(screen.getByRole('button', { name: /Importar 1 aluno\(s\)/i }))
-    const studentHeading = screen.getByRole('heading', { name: 'Pedro' })
-    expect(studentHeading).toBeInTheDocument()
-
     const saved = JSON.parse(window.localStorage.getItem(STUDENTS_STORAGE_KEY) ?? '[]')
     expect(saved).toHaveLength(11)
-    expect(saved[0].name).toBe('Pedro')
-    expect(saved[0].accessCode).toMatch(/^PEDRO-/)
+    expect(saved[0].username).toBe('pedro')
+    expect(saved[0].password).toMatch(/^pedr\d{4}$/)
 
-    // Click Agendar aula inside Pedro's student card to open prefilled BookingModal
-    const studentCard = studentHeading.closest('article')
-    expect(studentCard).not.toBeNull()
-    const cardScheduleButton = Array.from(studentCard!.querySelectorAll('button')).find((btn) =>
-      btn.textContent?.includes('Agendar aula'),
-    )
-    expect(cardScheduleButton).toBeDefined()
-    await user.click(cardScheduleButton!)
-    expect(screen.getByLabelText(/Seu nome/i)).toHaveValue('Pedro')
+    // Teacher opens Trilhas & Aulas and has exclusive access to all 435 lessons
+    await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(435\)/i }))
+    expect(screen.getByText(/435 aulas em 17 trilhas/i)).toBeInTheDocument()
+
+    const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
+    await user.type(searchInput, 'HACCP')
+    await user.click(screen.getByRole('button', { name: /Abrir ficha/i }))
+    expect(screen.getByText(/GAS-10B/i)).toBeInTheDocument()
   })
 
-  it('logs in as an individual student (Amanda), isolates her tracks and XP, and hides teacher roster', async () => {
+  it('requires login + password for students and isolates each student strictly to their own track and XP', async () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com seu código/i }))
-    await user.type(screen.getByLabelText(/Código de acesso do aluno/i), 'AMANDA-GAS')
-    await user.click(screen.getByRole('button', { name: /Acessar minhas aulas/i }))
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
 
-    // Lands directly in Amanda's personalized lessons portal
+    // Wrong password must fail
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'senhaerrada')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/Login ou senha incorretos/i)
+
+    // Correct password logs Amanda in
+    await user.clear(screen.getByLabelText(/Senha do aluno/i))
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'gastro2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    // Amanda sees ONLY her 84 Gastronomy lessons — never 435 or another student's track
     expect(screen.getByText(/Acesso individual · Amanda/i)).toBeInTheDocument()
+    expect(screen.getByText(/84 aulas personalizadas \(1 trilha\)/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Alunos & Turmas/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Acervo Completo/i)).not.toBeInTheDocument()
 
-    // Amanda sees her Gastronomy lessons, NOT other students' private tracks (e.g., Roadie English)
+    // Amanda CAN see her Gastronomy lesson
     const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
     await user.type(searchInput, 'HACCP')
     expect(screen.getByText(/10B\. HACCP Vocabulary/i)).toBeInTheDocument()
+
+    // Amanda CANNOT see Andreza's, Danilo's, or Santero's lessons
+    await user.clear(searchInput)
+    await user.type(searchInput, 'My Life in Florida')
+    expect(screen.getByText(/Nenhuma aula encontrada com esses filtros/i)).toBeInTheDocument()
 
     await user.clear(searchInput)
     await user.type(searchInput, 'Roadie')
     expect(screen.getByText(/Nenhuma aula encontrada com esses filtros/i)).toBeInTheDocument()
 
-    // Completing a lesson stores XP in Amanda's isolated storage key
+    // Completing a lesson stores XP strictly in Amanda's isolated storage
     await user.clear(searchInput)
     await user.type(searchInput, 'HACCP')
     await user.click(screen.getByRole('button', { name: /Abrir ficha/i }))
@@ -180,27 +197,5 @@ describe('FluentHub — Professor Kicko', () => {
     const visitorStorage = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}')
     expect(amandaStorage.totalXp).toBe(30)
     expect(visitorStorage.totalXp).toBe(0)
-  })
-
-  it('browses, searches, completes, and schedules lessons from the 435-lesson catalog', async () => {
-    const user = userEvent.setup()
-    render(<App />)
-
-    await user.click(screen.getByRole('button', { name: /Abrir acervo completo/i }))
-    expect(screen.getByText(/435 aulas em 17 trilhas/i)).toBeInTheDocument()
-
-    const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
-    await user.type(searchInput, 'HACCP')
-    expect(screen.getByText(/10B\. HACCP Vocabulary/i)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /Abrir ficha/i }))
-    expect(screen.getByText(/GAS-10B/i)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /Marcar como concluída \(\+30 XP\)/i }))
-    expect(screen.getByTitle(/Ver meu progresso detalhado/i)).toHaveTextContent('30 XP')
-
-    await user.click(screen.getByRole('button', { name: /Agendar esta aula/i }))
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByLabelText(/Objetivo principal/i)).toHaveValue('GAS-10B · HACCP Vocabulary')
   })
 })

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Headphones,
+  Lock,
   LogIn,
   Sparkles,
 } from 'lucide-react'
@@ -74,13 +75,14 @@ export function LandingView({
           <div className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-[var(--color-forest)]/25 bg-[var(--color-forest-soft)]/75 p-6 sm:flex-row sm:items-center sm:p-7">
             <div>
               <p className="font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-forest)]">
-                Portal Individual do Aluno · Código {session.accessCode}
+                Portal Individual do Aluno · Login @{session.username}
               </p>
               <h2 className="mt-1.5 text-2xl font-semibold text-[var(--color-ink)]">
-                Olá, {session.displayName}! Suas {studentLessonCount} aulas estão prontas.
+                Olá, {session.displayName}! Suas {studentLessonCount} aulas exclusivas estão
+                prontas.
               </h2>
               <p className="mt-1 text-sm text-[var(--color-slate-muted)]">
-                Seu progresso, XP e revisões ficam salvos separadamente no seu perfil individual.
+                Apenas você e o Professor Kicko têm acesso às suas aulas e ao seu progresso.
               </p>
             </div>
             <button
@@ -109,7 +111,7 @@ export function LandingView({
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[var(--color-slate-muted)] sm:text-lg">
-              Uma plataforma organizada em {CATALOG_TRACKS.length} trilhas do A1 ao C1 — do curso
+              Trilhas personalizadas do A1 ao C1 com acesso individual por login e senha — do curso
               completo a gastronomia, farmácia, música, viagens, Kids e microaulas diárias.
             </p>
 
@@ -130,7 +132,7 @@ export function LandingView({
                 onClick={() => onNavigate('aulas')}
                 className="inline-flex items-center gap-2 rounded-full bg-[var(--color-ink)] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-ink-soft)]"
               >
-                Explorar trilhas gratuitas
+                {session?.role === 'student' ? 'Minhas aulas' : 'Explorar trilhas gratuitas'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
 
@@ -154,7 +156,7 @@ export function LandingView({
                   className="inline-flex items-center gap-1.5 font-semibold text-[var(--color-ink)] underline decoration-[var(--color-forest)] underline-offset-4 hover:text-[var(--color-forest)]"
                 >
                   <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                  Já é aluno? Entrar com seu código
+                  Já é aluno? Entrar com login e senha
                 </button>
                 <span aria-hidden="true">·</span>
                 <button
@@ -204,7 +206,7 @@ export function LandingView({
                   Biblioteca Pedagógica · Professor Kicko
                 </span>
                 <span className="font-[var(--font-mono)] text-[var(--color-forest)]">
-                  {CATALOG_LESSONS.length} aulas · 6 linhas de ensino
+                  Acesso exclusivo por aluno · 6 linhas de ensino
                 </span>
               </figcaption>
             </figure>
@@ -240,67 +242,94 @@ export function LandingView({
         </div>
       </section>
 
-      {/* 6 Teaching Lines — Full Planned Catalog */}
-      <section className="mx-auto max-w-6xl px-5 sm:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-forest)]">
-              Biblioteca Pedagógica Central
-            </p>
-            <h2 className="mt-2 text-3xl font-semibold text-[var(--color-ink)]">
-              6 linhas de ensino · {CATALOG_LESSONS.length} aulas planejadas
-            </h2>
+      {/* 6 Teaching Lines — Full access ONLY for Professor; Visitors prompted to login; Hidden for students so they stay focused on their own track */}
+      {session?.role !== 'student' && (
+        <section className="mx-auto max-w-6xl px-5 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-forest)]">
+                {session?.role === 'teacher'
+                  ? 'Biblioteca Pedagógica Central · Acesso Total do Professor'
+                  : 'Linhas de Ensino · Acesso Exclusivo para Alunos Matriculados'}
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold text-[var(--color-ink)]">
+                6 linhas de ensino · {CATALOG_LESSONS.length} aulas planejadas
+              </h2>
+            </div>
+
+            {session?.role === 'teacher' ? (
+              <button
+                id="landing-open-full-catalog"
+                type="button"
+                onClick={() => onOpenCatalog('ALL')}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-ink)] underline decoration-[var(--color-terracotta)] decoration-2 underline-offset-4 transition-colors hover:text-[var(--color-terracotta)]"
+              >
+                Abrir acervo completo
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                id="landing-open-full-catalog"
+                type="button"
+                onClick={() => onOpenLogin('student')}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-ink)] underline decoration-[var(--color-terracotta)] decoration-2 underline-offset-4 transition-colors hover:text-[var(--color-terracotta)]"
+              >
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                Entrar para acessar sua trilha
+              </button>
+            )}
           </div>
 
-          <button
-            id="landing-open-full-catalog"
-            type="button"
-            onClick={() => onOpenCatalog('ALL')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-ink)] underline decoration-[var(--color-terracotta)] decoration-2 underline-offset-4 transition-colors hover:text-[var(--color-terracotta)]"
-          >
-            Abrir acervo completo
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+          <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {TEACHING_LINES.map((line) => {
+              const count = CATALOG_LESSONS.filter((item) => item.lineId === line.id).length
+              return (
+                <button
+                  key={line.id}
+                  id={`landing-line-${line.id}`}
+                  type="button"
+                  onClick={() =>
+                    session?.role === 'teacher' ? onOpenCatalog(line.id) : onOpenLogin('student')
+                  }
+                  className="editorial-card editorial-card-interactive flex flex-col justify-between rounded-2xl p-6 text-left"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-[var(--color-ivory-deep)] px-3 py-1 font-[var(--font-mono)] text-xs font-semibold text-[var(--color-ink)]">
+                        {line.levelRange}
+                      </span>
+                      <span className="font-[var(--font-mono)] text-xs font-semibold text-[var(--color-forest)]">
+                        {count} aulas
+                      </span>
+                    </div>
 
-        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {TEACHING_LINES.map((line) => {
-            const count = CATALOG_LESSONS.filter((item) => item.lineId === line.id).length
-            return (
-              <button
-                key={line.id}
-                id={`landing-line-${line.id}`}
-                type="button"
-                onClick={() => onOpenCatalog(line.id)}
-                className="editorial-card editorial-card-interactive flex flex-col justify-between rounded-2xl p-6 text-left"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-[var(--color-ivory-deep)] px-3 py-1 font-[var(--font-mono)] text-xs font-semibold text-[var(--color-ink)]">
-                      {line.levelRange}
-                    </span>
-                    <span className="font-[var(--font-mono)] text-xs font-semibold text-[var(--color-forest)]">
-                      {count} aulas
-                    </span>
+                    <h3 className="mt-4 text-xl font-semibold text-[var(--color-ink)]">
+                      {line.name}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--color-slate-muted)]">
+                      {line.subtitle}
+                    </p>
                   </div>
 
-                  <h3 className="mt-4 text-xl font-semibold text-[var(--color-ink)]">
-                    {line.name}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--color-slate-muted)]">
-                    {line.subtitle}
-                  </p>
-                </div>
-
-                <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-terracotta)]">
-                  Explorar linha
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-terracotta)]">
+                    {session?.role === 'teacher' ? (
+                      <>
+                        Explorar linha
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Acesso com login individual
+                      </>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Featured Studio Lessons Preview */}
       <section className="mx-auto max-w-6xl px-5 sm:px-8">
@@ -310,7 +339,7 @@ export function LandingView({
               Estúdio guiado com IPA + Checkpoint
             </p>
             <h2 className="mt-2 text-3xl font-semibold text-[var(--color-ink)]">
-              Primeiras aulas da trilha interativa
+              Aulas demonstrativas gratuitas
             </h2>
           </div>
 

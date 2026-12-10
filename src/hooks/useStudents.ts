@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_STUDENTS } from '../data/defaultStudents'
-import { generateAccessCode, normalizeAccessCode } from '../services/authService'
+import {
+  generateStudentPassword,
+  generateStudentUsername,
+  normalizeUsername,
+} from '../services/authService'
 import type { BookingConfig, StudentRecord } from '../types/learning'
 import type { ParsedStudentInput } from '../utils/chatgptImport'
 
-export const STUDENTS_STORAGE_KEY = 'fluenthub_professor_kicko_students_v1'
+export const STUDENTS_STORAGE_KEY = 'fluenthub_professor_kicko_students_v2'
 export const BOOKING_STORAGE_KEY = 'fluenthub_professor_kicko_booking_v1'
 
 function createId(): string {
@@ -19,13 +23,14 @@ function hydrateStudent(raw: Partial<StudentRecord>): StudentRecord {
   return {
     id: raw.id || createId(),
     name,
+    username: raw.username ? normalizeUsername(raw.username) : generateStudentUsername(name),
+    password: raw.password?.trim() || generateStudentPassword(name),
     level: raw.level || 'B1',
     goal: raw.goal || 'Conversação geral',
     nextClass: raw.nextClass || 'A combinar',
     notes: raw.notes || '',
     status: raw.status || 'ativo',
     source: raw.source || 'manual',
-    accessCode: raw.accessCode ? normalizeAccessCode(raw.accessCode) : generateAccessCode(name),
     assignedTrackIds:
       Array.isArray(raw.assignedTrackIds) && raw.assignedTrackIds.length > 0
         ? raw.assignedTrackIds
@@ -89,9 +94,10 @@ export function useStudents() {
     const record: StudentRecord = {
       ...input,
       id: createId(),
-      accessCode: input.accessCode?.trim()
-        ? normalizeAccessCode(input.accessCode)
-        : generateAccessCode(input.name),
+      username: input.username?.trim()
+        ? normalizeUsername(input.username)
+        : generateStudentUsername(input.name),
+      password: input.password?.trim() || generateStudentPassword(input.name),
       assignedTrackIds:
         input.assignedTrackIds && input.assignedTrackIds.length > 0
           ? input.assignedTrackIds
@@ -110,9 +116,8 @@ export function useStudents() {
         return {
           ...student,
           ...patch,
-          accessCode: patch.accessCode?.trim()
-            ? normalizeAccessCode(patch.accessCode)
-            : student.accessCode,
+          username: patch.username?.trim() ? normalizeUsername(patch.username) : student.username,
+          password: patch.password?.trim() || student.password,
           assignedTrackIds:
             patch.assignedTrackIds && patch.assignedTrackIds.length > 0
               ? patch.assignedTrackIds
@@ -127,12 +132,12 @@ export function useStudents() {
     setStudents((prev) => prev.filter((student) => student.id !== id))
   }, [])
 
-  const regenerateAccessCode = useCallback((id: string) => {
+  const regeneratePassword = useCallback((id: string) => {
     const now = new Date().toISOString()
     setStudents((prev) =>
       prev.map((student) =>
         student.id === id
-          ? { ...student, accessCode: generateAccessCode(student.name), updatedAt: now }
+          ? { ...student, password: generateStudentPassword(student.name), updatedAt: now }
           : student,
       ),
     )
@@ -159,9 +164,10 @@ export function useStudents() {
             next[existingIdx] = {
               ...next[existingIdx],
               ...item,
-              accessCode: item.accessCode?.trim()
-                ? normalizeAccessCode(item.accessCode)
-                : next[existingIdx].accessCode,
+              username: item.username?.trim()
+                ? normalizeUsername(item.username)
+                : next[existingIdx].username,
+              password: item.password?.trim() || next[existingIdx].password,
               assignedTrackIds:
                 item.assignedTrackIds && item.assignedTrackIds.length > 0
                   ? item.assignedTrackIds
@@ -173,9 +179,10 @@ export function useStudents() {
             next.unshift({
               ...item,
               id: createId(),
-              accessCode: item.accessCode?.trim()
-                ? normalizeAccessCode(item.accessCode)
-                : generateAccessCode(item.name),
+              username: item.username?.trim()
+                ? normalizeUsername(item.username)
+                : generateStudentUsername(item.name),
+              password: item.password?.trim() || generateStudentPassword(item.name),
               assignedTrackIds:
                 item.assignedTrackIds && item.assignedTrackIds.length > 0
                   ? item.assignedTrackIds
@@ -194,18 +201,13 @@ export function useStudents() {
     [],
   )
 
-  const restorePresetStudents = useCallback(() => {
-    return importStudents(DEFAULT_STUDENTS)
-  }, [importStudents])
-
   return {
     students,
     addStudent,
     updateStudent,
     removeStudent,
-    regenerateAccessCode,
+    regeneratePassword,
     importStudents,
-    restorePresetStudents,
   }
 }
 
