@@ -26,7 +26,10 @@ Plataforma web de ensino de inglês do **Professor Kicko**, organizada em trilha
   - Upload de PDFs, imagens e slides (armazenados no navegador via `IndexedDB`) ou vínculo de links do **Google Drive / Canva** por aluno, trilha ou código de aula (`GAS-02A`, `KDS-01`).
   - Botão **Enviar no WhatsApp** em 1 clique com mensagem pronta para o aluno (e compartilhamento nativo de arquivo em dispositivos móveis) + isolamento estrito para cada aluno ver apenas seus próprios materiais.
 - **Agendamento integrado**: botão **Agendar aula** (no topo, hero, rodapé e nos cartões de alunos) que abre um modal para escolher objetivo, nível e horário e finaliza direto no WhatsApp ou link externo de agenda (Calendly/Cal.com/Google Agenda).
-- **Alunos & Turmas (Importar do ChatGPT)**: painel restrito ao professor salvo localmente (`localStorage` + backup/restauração JSON) com prompt pronto para exportar listas do ChatGPT e geração automática de códigos de acesso.
+- **Painel do Professor — Alunos & Turmas (com login e senha)**:
+  - Abertura de **novos alunos** e **novas turmas** com configuração completa das **condições** (frequência, duração, vagas, reposição, regras, status da turma, trilha e link de sala ao vivo).
+  - Carregamento de dados de alunos por **arquivo (JSON, CSV, Markdown ou TXT)**, colagem do **ChatGPT** (com prompt pronto) e **backup/restauração JSON**.
+  - Controle de acesso em 1 clique para **Trancar** (pausar matrícula), **Bloquear** (suspender acesso imediatamente) ou **Reativar** qualquer aluno, com bloqueio efetivo no login e motivo exibido ao aluno.
 - **Meu Progresso**: estimativa de prontidão CEFR, XP acumulado, aulas concluídas, flashcards dominados e controle de consistência semanal (7 dias) persistidos em `localStorage`.
 
 ## Stack

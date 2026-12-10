@@ -2,7 +2,7 @@ import { Eye, EyeOff, GraduationCap, Lock, ShieldCheck, User, X } from 'lucide-r
 import { useEffect, useState } from 'react'
 import {
   DEFAULT_TEACHER_PIN,
-  authenticateStudent,
+  authenticateStudentDetailed,
   authenticateTeacher,
   isSupabaseConfigured,
 } from '../services/authService'
@@ -48,14 +48,12 @@ export function LoginModal({
   const handleStudentSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     setErrorMessage(null)
-    const session = authenticateStudent(studentUsername, studentPassword, students)
-    if (!session) {
-      setErrorMessage(
-        'Login ou senha incorretos. Confira as credenciais individuais enviadas pelo Professor Kicko.',
-      )
+    const result = authenticateStudentDetailed(studentUsername, studentPassword, students)
+    if (!result.ok) {
+      setErrorMessage(result.message)
       return
     }
-    onAuthenticated(session)
+    onAuthenticated(result.session)
     onClose()
   }
 

@@ -295,4 +295,54 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
     expect(screen.queryByText('Slides Ilustrados — Kitchen Brigade')).not.toBeInTheDocument()
   })
+
+  it('lets Teacher lock/block/reactivate students with login enforcement and configure classes & conditions', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // Login as Professor Kicko
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    // 1) Lock ("Trancar") Amanda (first student card) and block ("Bloquear") Andreza (second student card)
+    await user.click(screen.getAllByRole('button', { name: /^Trancar$/i })[0])
+    expect(screen.getByRole('button', { name: /Reativar acesso/i })).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: /^Bloquear$/i })[0])
+
+    // 2) Switch to Turmas & Condições tab and create a new class with custom conditions
+    await user.click(screen.getByRole('tab', { name: /Turmas & Condições/i }))
+    await user.click(screen.getByRole('button', { name: /Abrir nova turma/i }))
+    await user.type(screen.getByLabelText(/Nome da turma/i), 'Turma VIP B2')
+    await user.type(screen.getByLabelText(/Dias e horário das aulas/i), 'Segundas 20h')
+    const conditionsInput = screen.getByLabelText(/Condições da turma/i)
+    await user.clear(conditionsInput)
+    await user.type(
+      conditionsInput,
+      '1x/semana · 90 min · Máximo 4 alunos · Reposição com 24h de aviso',
+    )
+    await user.click(screen.getByRole('button', { name: /Criar turma/i }))
+
+    expect(screen.getByText('Turma VIP B2')).toBeInTheDocument()
+    expect(
+      screen.getByText(/1x\/semana · 90 min · Máximo 4 alunos · Reposição com 24h de aviso/i),
+    ).toBeInTheDocument()
+
+    // 3) Logout and verify Amanda (trancada) and Andreza (bloqueada) are rejected on login
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'gastro2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/matrícula está trancada/i)
+
+    await user.clear(screen.getByLabelText(/Login do aluno/i))
+    await user.clear(screen.getByLabelText(/Senha do aluno/i))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'andreza')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'reallife2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/acesso está bloqueado/i)
+  })
 })

@@ -2,7 +2,9 @@ export type CefrLevel = 'A2' | 'B1' | 'B2'
 
 export type StudentCefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1'
 
-export type StudentStatus = 'ativo' | 'trial' | 'pausa'
+export type StudentStatus = 'ativo' | 'trial' | 'trancado' | 'bloqueado'
+
+export type ClassroomGroupStatus = 'aberta' | 'em-andamento' | 'encerrada'
 
 export type UserRole = 'teacher' | 'student'
 
@@ -34,6 +36,9 @@ export interface ClassroomGroup {
   name: string
   level: StudentCefrLevel
   schedule: string
+  conditions: string
+  maxStudents: number
+  status: ClassroomGroupStatus
   studentIds: string[]
   trackId: string
   roomSlug: string
@@ -111,6 +116,8 @@ export interface StudentRecord {
   level: StudentCefrLevel
   goal: string
   nextClass: string
+  conditions?: string
+  statusReason?: string
   notes: string
   status: StudentStatus
   source: 'chatgpt' | 'manual' | 'preset'

@@ -16,17 +16,33 @@ import { useMaterials } from './hooks/useMaterials'
 import { useStudentProgress } from './hooks/useStudentProgress'
 import { useBookingConfig, useStudents } from './hooks/useStudents'
 import { loadSession, saveSession } from './services/authService'
-import type { AuthSession, BookingDraft, NavigationTab, StudentRecord } from './types/learning'
+import type {
+  AuthSession,
+  BookingDraft,
+  ClassroomGroup,
+  NavigationTab,
+  StudentRecord,
+} from './types/learning'
 import { buildStudentRoomSlug, isValidHttpUrl } from './utils/classroom'
 
 export function App() {
   const { students, addStudent, updateStudent, removeStudent, regeneratePassword, importStudents } =
     useStudents()
 
-  const { groups, addGroup, removeGroup } = useClassrooms()
+  const { groups, addGroup, updateGroup, removeGroup } = useClassrooms()
   const { materials, addMaterial, removeMaterial } = useMaterials()
 
-  const [session, setSession] = useState<AuthSession | null>(() => loadSession())
+  const [session, setSession] = useState<AuthSession | null>(() => {
+    const loaded = loadSession()
+    if (loaded?.role === 'student') {
+      const record = students.find((s) => s.id === loaded.studentId)
+      if (record && (record.status === 'trancado' || record.status === 'bloqueado')) {
+        saveSession(null)
+        return null
+      }
+    }
+    return loaded
+  })
 
   const [activeTab, setActiveTab] = useState<NavigationTab>(() =>
     session?.role === 'student' ? 'aulas' : 'inicio',
@@ -141,6 +157,23 @@ export function App() {
       customMeetingUrl: student.customMeetingUrl ?? '',
       trackIds: student.assignedTrackIds,
       schedule: student.nextClass,
+    })
+    setClassroomViewKey((prev) => prev + 1)
+    setActiveTab('sala')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const handleOpenGroupLiveRoom = (group: ClassroomGroup) => {
+    setInitialClassroomTarget({
+      id: `room-group-${group.id}`,
+      kind: 'group',
+      title: group.name,
+      subtitle: `Turma ${group.level} · ${group.schedule}`,
+      roomSlug: group.roomSlug,
+      provider: group.provider,
+      customMeetingUrl: group.customMeetingUrl ?? '',
+      trackIds: [group.trackId],
+      schedule: group.schedule,
     })
     setClassroomViewKey((prev) => prev + 1)
     setActiveTab('sala')
@@ -282,6 +315,7 @@ export function App() {
           <StudentsView
             isTeacher={session?.role === 'teacher'}
             students={students}
+            groups={groups}
             onRequireTeacherLogin={() => handleOpenLogin('teacher')}
             onAddStudent={addStudent}
             onUpdateStudent={updateStudent}
@@ -290,6 +324,10 @@ export function App() {
             onImportStudents={importStudents}
             onScheduleForStudent={(draft) => handleOpenBooking(draft)}
             onOpenLiveRoom={handleOpenStudentLiveRoom}
+            onAddGroup={addGroup}
+            onUpdateGroup={updateGroup}
+            onRemoveGroup={removeGroup}
+            onOpenGroupLiveRoom={handleOpenGroupLiveRoom}
           />
         )}
 

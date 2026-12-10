@@ -20,6 +20,17 @@ function createId(): string {
 
 function hydrateStudent(raw: Partial<StudentRecord>): StudentRecord {
   const name = raw.name?.trim() || 'Aluno'
+  const rawStatus = raw.status as string | undefined
+  const status =
+    rawStatus === 'pausa'
+      ? 'trancado'
+      : rawStatus === 'ativo' ||
+          rawStatus === 'trial' ||
+          rawStatus === 'trancado' ||
+          rawStatus === 'bloqueado'
+        ? rawStatus
+        : 'ativo'
+
   return {
     id: raw.id || createId(),
     name,
@@ -28,13 +39,16 @@ function hydrateStudent(raw: Partial<StudentRecord>): StudentRecord {
     level: raw.level || 'B1',
     goal: raw.goal || 'Conversação geral',
     nextClass: raw.nextClass || 'A combinar',
+    conditions: raw.conditions || '',
     notes: raw.notes || '',
-    status: raw.status || 'ativo',
+    status,
+    statusReason: raw.statusReason || '',
     source: raw.source || 'manual',
     assignedTrackIds:
       Array.isArray(raw.assignedTrackIds) && raw.assignedTrackIds.length > 0
         ? raw.assignedTrackIds
         : ['gravado-basico'],
+    customMeetingUrl: raw.customMeetingUrl || '',
     updatedAt: raw.updatedAt || new Date().toISOString(),
   }
 }

@@ -5,6 +5,10 @@ export const TEACHER_PIN_STORAGE_KEY = 'fluenthub_professor_kicko_teacher_pin_v1
 
 export const DEFAULT_TEACHER_PIN = import.meta.env.VITE_TEACHER_PIN || 'KICKO2026'
 
+export type StudentAuthResult =
+  | { ok: true; session: AuthSession }
+  | { ok: false; reason: 'invalid' | 'trancado' | 'bloqueado'; message: string }
+
 export function isSupabaseConfigured(): boolean {
   return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
 }
@@ -71,14 +75,22 @@ export function authenticateTeacher(identifier: string, password: string): AuthS
   }
 }
 
-export function authenticateStudent(
+export function authenticateStudentDetailed(
   usernameInput: string,
   passwordInput: string,
   students: StudentRecord[],
-): AuthSession | null {
+): StudentAuthResult {
   const normalizedUser = normalizeUsername(usernameInput)
   const cleanPassword = passwordInput.trim()
-  if (!normalizedUser || !cleanPassword) return null
+
+  if (!normalizedUser || !cleanPassword) {
+    return {
+      ok: false,
+      reason: 'invalid',
+      message:
+        'Login ou senha incorretos. Confira as credenciais individuais enviadas pelo Professor Kicko.',
+    }
+  }
 
   const matched = students.find(
     (student) =>
@@ -86,17 +98,54 @@ export function authenticateStudent(
       student.password.trim() === cleanPassword,
   )
 
-  if (!matched) return null
+  if (!matched) {
+    return {
+      ok: false,
+      reason: 'invalid',
+      message:
+        'Login ou senha incorretos. Confira as credenciais individuais enviadas pelo Professor Kicko.',
+    }
+  }
+
+  if (matched.status === 'trancado') {
+    const extra = matched.statusReason ? ` (${matched.statusReason})` : ''
+    return {
+      ok: false,
+      reason: 'trancado',
+      message: `Sua matrícula está trancada no momento${extra}. Fale com o Professor Kicko para reativar seu acesso.`,
+    }
+  }
+
+  if (matched.status === 'bloqueado') {
+    const extra = matched.statusReason ? ` (${matched.statusReason})` : ''
+    return {
+      ok: false,
+      reason: 'bloqueado',
+      message: `Seu acesso está bloqueado temporariamente${extra}. Entre em contato com o Professor Kicko para regularizar.`,
+    }
+  }
 
   return {
-    role: 'student',
-    userId: matched.id,
-    displayName: matched.name,
-    username: matched.username,
-    studentId: matched.id,
-    assignedTrackIds: matched.assignedTrackIds,
-    provider: isSupabaseConfigured() ? 'supabase' : 'local',
+    ok: true,
+    session: {
+      role: 'student',
+      userId: matched.id,
+      displayName: matched.name,
+      username: matched.username,
+      studentId: matched.id,
+      assignedTrackIds: matched.assignedTrackIds,
+      provider: isSupabaseConfigured() ? 'supabase' : 'local',
+    },
   }
+}
+
+export function authenticateStudent(
+  usernameInput: string,
+  passwordInput: string,
+  students: StudentRecord[],
+): AuthSession | null {
+  const result = authenticateStudentDetailed(usernameInput, passwordInput, students)
+  return result.ok ? result.session : null
 }
 
 export function loadSession(): AuthSession | null {

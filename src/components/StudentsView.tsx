@@ -1,4 +1,5 @@
 import {
+  Ban,
   Calendar,
   Check,
   Copy,
@@ -7,6 +8,7 @@ import {
   EyeOff,
   KeyRound,
   Lock,
+  PauseCircle,
   Pencil,
   Plus,
   RefreshCw,
@@ -15,12 +17,16 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Unlock,
   Upload,
+  User,
+  Users,
   Video,
   X,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { CATALOG_TRACKS } from '../data/catalog'
+import type { CreateClassroomGroupInput } from '../hooks/useClassrooms'
 import {
   buildStudentInviteMessage,
   isSupabaseConfigured,
@@ -28,6 +34,7 @@ import {
 } from '../services/authService'
 import type {
   BookingDraft,
+  ClassroomGroup,
   StudentCefrLevel,
   StudentRecord,
   StudentStatus,
@@ -37,10 +44,12 @@ import {
   type ParsedStudentInput,
   parseChatGptStudents,
 } from '../utils/chatgptImport'
+import { TeacherGroupsPanel } from './TeacherGroupsPanel'
 
 interface StudentsViewProps {
   isTeacher: boolean
   students: StudentRecord[]
+  groups: ClassroomGroup[]
   onRequireTeacherLogin: () => void
   onAddStudent: (student: ParsedStudentInput) => void
   onUpdateStudent: (id: string, patch: Partial<ParsedStudentInput>) => void
@@ -49,6 +58,10 @@ interface StudentsViewProps {
   onImportStudents: (incoming: ParsedStudentInput[]) => { added: number; updated: number }
   onScheduleForStudent: (draft: Partial<BookingDraft>) => void
   onOpenLiveRoom: (student: StudentRecord) => void
+  onAddGroup: (input: CreateClassroomGroupInput) => void
+  onUpdateGroup: (id: string, patch: Partial<CreateClassroomGroupInput>) => void
+  onRemoveGroup: (id: string) => void
+  onOpenGroupLiveRoom: (group: ClassroomGroup) => void
 }
 
 const LEVELS: StudentCefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1']
@@ -62,9 +75,13 @@ const STATUS_LABELS: Record<StudentStatus, { label: string; className: string }>
     label: 'Experimental',
     className: 'bg-[var(--color-ochre-soft)] text-[var(--color-ochre)]',
   },
-  pausa: {
-    label: 'Em pausa',
-    className: 'bg-[var(--color-ivory-deep)] text-[var(--color-slate-muted)]',
+  trancado: {
+    label: 'Trancado',
+    className: 'bg-[#f6ead4] text-[#9b6312]',
+  },
+  bloqueado: {
+    label: 'Bloqueado',
+    className: 'bg-[var(--color-terracotta-soft)] text-[var(--color-terracotta-dark)]',
   },
 }
 
@@ -75,6 +92,8 @@ const EMPTY_FORM: ParsedStudentInput = {
   level: 'B1',
   goal: '',
   nextClass: '',
+  conditions: '1x/semana · 60 min · Remarcação avisando 12h antes',
+  statusReason: '',
   notes: '',
   status: 'ativo',
   source: 'manual',
@@ -84,6 +103,7 @@ const EMPTY_FORM: ParsedStudentInput = {
 export function StudentsView({
   isTeacher,
   students,
+  groups,
   onRequireTeacherLogin,
   onAddStudent,
   onUpdateStudent,
@@ -92,9 +112,15 @@ export function StudentsView({
   onImportStudents,
   onScheduleForStudent,
   onOpenLiveRoom,
+  onAddGroup,
+  onUpdateGroup,
+  onRemoveGroup,
+  onOpenGroupLiveRoom,
 }: StudentsViewProps) {
+  const [sectionTab, setSectionTab] = useState<'students' | 'groups'>('students')
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState<'ALL' | StudentCefrLevel>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | StudentStatus>('ALL')
   const [showImportPanel, setShowImportPanel] = useState(false)
   const [showFormPanel, setShowFormPanel] = useState(false)
   const [showSecurityPanel, setShowSecurityPanel] = useState(false)
@@ -115,15 +141,17 @@ export function StudentsView({
     const query = search.trim().toLowerCase()
     return students.filter((student) => {
       const matchesLevel = levelFilter === 'ALL' || student.level === levelFilter
+      const matchesStatus = statusFilter === 'ALL' || student.status === statusFilter
       const matchesQuery =
         !query ||
         student.name.toLowerCase().includes(query) ||
         student.username.toLowerCase().includes(query) ||
         student.goal.toLowerCase().includes(query) ||
+        (student.conditions ?? '').toLowerCase().includes(query) ||
         student.notes.toLowerCase().includes(query)
-      return matchesLevel && matchesQuery
+      return matchesLevel && matchesStatus && matchesQuery
     })
-  }, [students, search, levelFilter])
+  }, [students, search, levelFilter, statusFilter])
 
   if (!isTeacher) {
     return (
@@ -134,7 +162,7 @@ export function StudentsView({
             Área restrita ao Professor Kicko
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)]">
-            O gerenciamento de alunos, logins, senhas individuais e trilhas exclusivas é visível
+            O gerenciamento de alunos, turmas, condições, trancamento e bloqueio de acesso é visível
             apenas quando você entra com o login de Professor.
           </p>
           <button
@@ -150,13 +178,34 @@ export function StudentsView({
     )
   }
 
-  const activeCount = students.filter((s) => s.status === 'ativo').length
-  const trialCount = students.filter((s) => s.status === 'trial').length
-  const totalAssignedTracks = new Set(students.flatMap((s) => s.assignedTrackIds)).size
+  const activeCount = students.filter((s) => s.status === 'ativo' || s.status === 'trial').length
+  const restrictedCount = students.filter(
+    (s) => s.status === 'trancado' || s.status === 'bloqueado',
+  ).length
 
   const toggleRevealPassword = (studentId: string) => {
     setRevealedPasswordIds((prev) =>
       prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId],
+    )
+  }
+
+  const handleSetStudentStatus = (student: StudentRecord, nextStatus: StudentStatus) => {
+    const defaultReason =
+      nextStatus === 'trancado'
+        ? 'Matrícula trancada pelo professor'
+        : nextStatus === 'bloqueado'
+          ? 'Acesso bloqueado pelo professor'
+          : ''
+    onUpdateStudent(student.id, {
+      status: nextStatus,
+      statusReason: defaultReason,
+    })
+    setImportFeedback(
+      nextStatus === 'ativo'
+        ? `Acesso de ${student.name} reativado com sucesso.`
+        : nextStatus === 'trancado'
+          ? `Matrícula de ${student.name} trancada (login pausado até reativação).`
+          : `Acesso de ${student.name} bloqueado imediatamente.`,
     )
   }
 
@@ -193,6 +242,7 @@ export function StudentsView({
   }
 
   const handleOpenCreateForm = () => {
+    setSectionTab('students')
     setEditingId(null)
     setFormState(EMPTY_FORM)
     setShowFormPanel(true)
@@ -200,6 +250,7 @@ export function StudentsView({
   }
 
   const handleOpenEditForm = (student: StudentRecord) => {
+    setSectionTab('students')
     setEditingId(student.id)
     setFormState({
       name: student.name,
@@ -208,6 +259,8 @@ export function StudentsView({
       level: student.level,
       goal: student.goal,
       nextClass: student.nextClass,
+      conditions: student.conditions ?? '',
+      statusReason: student.statusReason ?? '',
       notes: student.notes,
       status: student.status,
       source: student.source,
@@ -238,6 +291,8 @@ export function StudentsView({
       name: formState.name.trim(),
       goal: formState.goal.trim() || 'Conversação geral',
       nextClass: formState.nextClass.trim() || 'A combinar',
+      conditions: formState.conditions?.trim() || '',
+      statusReason: formState.statusReason?.trim() || '',
       notes: formState.notes.trim(),
     }
 
@@ -289,7 +344,7 @@ export function StudentsView({
       if (parsed.length > 0) {
         const result = onImportStudents(parsed)
         setImportFeedback(
-          `Backup importado: ${result.added} novo(s) e ${result.updated} atualizado(s).`,
+          `Dados carregados: ${result.added} novo(s) e ${result.updated} atualizado(s).`,
         )
       } else {
         setImportFeedback('Nenhum aluno encontrado no arquivo selecionado.')
@@ -308,37 +363,24 @@ export function StudentsView({
         <div className="max-w-2xl">
           <div className="flex flex-wrap items-center gap-2.5">
             <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-terracotta)]">
-              Painel Exclusivo · Professor Kicko
+              Painel Administrativo · Professor Kicko
             </p>
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-forest)]">
               <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-              Login e senha por aluno · isolamento ativo
+              Controle total de acessos e turmas
             </span>
           </div>
           <h1 className="mt-2 text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">
             Alunos &amp; Turmas
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)]">
-            Cada aluno entra com seu próprio <strong>login e senha</strong> e acessa exclusivamente
-            suas próprias aulas — somente você (Professor) enxerga o acervo completo de 435 aulas e
-            esta gestão.
+            Cadastre novos alunos e turmas, carregue listas (ChatGPT, CSV ou JSON), configure as
+            condições de cada plano/turma e <strong>tranque ou bloqueie</strong> qualquer aluno em 1
+            clique quando necessário.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            id="students-open-chatgpt-import"
-            type="button"
-            onClick={() => {
-              setShowImportPanel((prev) => !prev)
-              setShowFormPanel(false)
-            }}
-            className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)] sm:text-sm"
-          >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            Importar do ChatGPT
-          </button>
-
           <button
             id="students-open-create-form"
             type="button"
@@ -350,14 +392,36 @@ export function StudentsView({
           </button>
 
           <button
-            id="students-toggle-security"
+            id="students-open-chatgpt-import"
             type="button"
-            onClick={() => setShowSecurityPanel((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+            onClick={() => {
+              setSectionTab('students')
+              setShowImportPanel((prev) => !prev)
+              setShowFormPanel(false)
+            }}
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)] sm:text-sm"
           >
-            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-            Senha &amp; Nuvem
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Importar do ChatGPT
           </button>
+
+          <button
+            id="students-upload-json"
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+            title="Carregar dados de alunos via JSON, CSV ou TXT"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            Carregar arquivo
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.txt,.md,.csv"
+            onChange={handleUploadJsonFile}
+            className="hidden"
+          />
 
           <button
             id="students-export-json"
@@ -372,22 +436,62 @@ export function StudentsView({
           </button>
 
           <button
-            id="students-upload-json"
+            id="students-toggle-security"
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => setShowSecurityPanel((prev) => !prev)}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
-            title="Restaurar arquivo JSON ou CSV"
           >
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            Restaurar
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+            Senha &amp; Nuvem
           </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,.txt,.md,.csv"
-            onChange={handleUploadJsonFile}
-            className="hidden"
-          />
+        </div>
+      </div>
+
+      {/* Main Switcher: Alunos vs Turmas & Condições */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <div
+          className="inline-flex rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] p-1"
+          role="tablist"
+          aria-label="Gestão do Professor"
+        >
+          <button
+            id="teacher-tab-students"
+            type="button"
+            role="tab"
+            aria-selected={sectionTab === 'students'}
+            onClick={() => setSectionTab('students')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold sm:text-sm ${
+              sectionTab === 'students'
+                ? 'bg-[var(--color-ink)] text-white'
+                : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+            }`}
+          >
+            <User className="h-4 w-4" aria-hidden="true" />
+            Alunos ({students.length})
+          </button>
+          <button
+            id="teacher-tab-groups"
+            type="button"
+            role="tab"
+            aria-selected={sectionTab === 'groups'}
+            onClick={() => setSectionTab('groups')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold sm:text-sm ${
+              sectionTab === 'groups'
+                ? 'bg-[var(--color-ink)] text-white'
+                : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+            }`}
+          >
+            <Users className="h-4 w-4" aria-hidden="true" />
+            Turmas &amp; Condições ({groups.length})
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 font-[var(--font-mono)] text-xs">
+          <span className="text-[var(--color-forest)]">{activeCount} liberado(s)</span>
+          <span className="text-[var(--color-hairline-strong)]">|</span>
+          <span className="text-[var(--color-terracotta)]">
+            {restrictedCount} trancado(s)/bloqueado(s)
+          </span>
         </div>
       </div>
 
@@ -440,9 +544,9 @@ export function StudentsView({
                   ? 'Conectado ao Supabase'
                   : 'Modo Portal Local (GitHub Pages)'}
               </strong>
-              . Para proteção criptográfica real no servidor (onde nem o código-fonte do navegador
-              contém aulas de outros alunos) e sincronização entre dispositivos, basta ativar o
-              Supabase com <code className="font-[var(--font-mono)]">supabase/schema.sql</code>.
+              . Para bloqueio sincronizado no servidor entre todos os dispositivos dos alunos, ative
+              o Supabase usando <code className="font-[var(--font-mono)]">supabase/schema.sql</code>
+              .
             </p>
           </div>
         </div>
@@ -462,555 +566,644 @@ export function StudentsView({
         </div>
       )}
 
-      {/* Import from ChatGPT Panel */}
-      {showImportPanel && (
-        <div className="editorial-card mt-6 rounded-3xl p-6 sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-terracotta)]">
-                Ponte direta ChatGPT → FluentHub
-              </p>
-              <h2 className="mt-1.5 text-2xl font-semibold text-[var(--color-ink)]">
-                Importar novos alunos do ChatGPT
-              </h2>
-              <p className="mt-1.5 text-sm text-[var(--color-slate-muted)]">
-                Cada aluno importado recebe automaticamente um <strong>login e senha</strong>{' '}
-                individuais para entrar apenas nas próprias aulas.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                id="chatgpt-copy-prompt"
-                type="button"
-                onClick={handleCopyPrompt}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-4 py-2 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
-              >
-                {promptCopied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[var(--color-forest)]" aria-hidden="true" />
-                    Prompt copiado!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    Copiar prompt para o ChatGPT
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowImportPanel(false)}
-                aria-label="Fechar painel de importação"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-hairline)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <textarea
-            id="chatgpt-import-textarea"
-            rows={5}
-            value={chatGptPaste}
-            onChange={(event) => setChatGptPaste(event.target.value)}
-            placeholder={`Cole aqui a resposta do ChatGPT:\n| Nome | Nível | Objetivo | Próxima aula | Anotações |\n| Pedro | B2 | Reuniões | Quinta 19h | Revisar phrasal verbs |`}
-            className="mt-5 w-full rounded-2xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 p-4 font-[var(--font-mono)] text-xs leading-relaxed text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+      {/* GROUPS & CONDITIONS TAB */}
+      {sectionTab === 'groups' ? (
+        <div className="mt-8">
+          <TeacherGroupsPanel
+            groups={groups}
+            students={students}
+            onAddGroup={onAddGroup}
+            onUpdateGroup={onUpdateGroup}
+            onRemoveGroup={onRemoveGroup}
+            onOpenGroupLiveRoom={onOpenGroupLiveRoom}
           />
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-            <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-              {parsedPreview.length > 0
-                ? `${parsedPreview.length} aluno(s) reconhecido(s) e pronto(s) para importar.`
-                : 'Cole o texto do ChatGPT acima para ver a prévia automática.'}
-            </span>
-
-            <button
-              id="chatgpt-confirm-import"
-              type="button"
-              disabled={parsedPreview.length === 0}
-              onClick={handleConfirmImport}
-              className="inline-flex items-center gap-2 rounded-full bg-[var(--color-forest)] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#144a3a] disabled:opacity-45"
-            >
-              <Check className="h-4 w-4" aria-hidden="true" />
-              Importar {parsedPreview.length > 0 ? `${parsedPreview.length} aluno(s)` : 'alunos'}
-            </button>
-          </div>
         </div>
-      )}
+      ) : (
+        <>
+          {/* Import from ChatGPT Panel */}
+          {showImportPanel && (
+            <div className="editorial-card mt-6 rounded-3xl p-6 sm:p-8">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-2xl">
+                  <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-terracotta)]">
+                    Carregar dados · ChatGPT, Markdown, CSV ou JSON
+                  </p>
+                  <h2 className="mt-1.5 text-2xl font-semibold text-[var(--color-ink)]">
+                    Importar novos alunos
+                  </h2>
+                  <p className="mt-1.5 text-sm text-[var(--color-slate-muted)]">
+                    Cada aluno importado recebe automaticamente <strong>login e senha</strong>{' '}
+                    individuais.
+                  </p>
+                </div>
 
-      {/* Manual Add / Edit Form */}
-      {showFormPanel && (
-        <form onSubmit={handleSubmitForm} className="editorial-card mt-6 rounded-3xl p-6 sm:p-8">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="text-2xl font-semibold text-[var(--color-ink)]">
-              {editingId ? 'Editar aluno, login e senha' : 'Cadastrar novo aluno'}
-            </h2>
-            <button
-              type="button"
-              onClick={() => {
-                setShowFormPanel(false)
-                setEditingId(null)
-              }}
-              aria-label="Fechar formulário"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-hairline)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="mt-5 grid gap-4 sm:grid-cols-4">
-            <label className="block space-y-1.5 sm:col-span-2">
-              <span className="text-xs font-semibold text-[var(--color-ink)]">
-                Nome / Apelido *
-              </span>
-              <input
-                id="student-form-name"
-                type="text"
-                required
-                value={formState.name}
-                onChange={(event) =>
-                  setFormState((prev) => ({ ...prev, name: event.target.value }))
-                }
-                placeholder="Ex.: Rafael"
-                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--color-ink)]">Nível CEFR</span>
-              <select
-                id="student-form-level"
-                value={formState.level}
-                onChange={(event) =>
-                  setFormState((prev) => ({
-                    ...prev,
-                    level: event.target.value as StudentCefrLevel,
-                  }))
-                }
-                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
-              >
-                {LEVELS.map((lvl) => (
-                  <option key={lvl} value={lvl}>
-                    {lvl}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--color-ink)]">Status</span>
-              <select
-                id="student-form-status"
-                value={formState.status}
-                onChange={(event) =>
-                  setFormState((prev) => ({
-                    ...prev,
-                    status: event.target.value as StudentStatus,
-                  }))
-                }
-                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
-              >
-                <option value="ativo">Ativo</option>
-                <option value="trial">Experimental</option>
-                <option value="pausa">Em pausa</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--color-ink)]">
-                Login individual (usuário)
-              </span>
-              <input
-                id="student-form-username"
-                type="text"
-                value={formState.username ?? ''}
-                onChange={(event) =>
-                  setFormState((prev) => ({ ...prev, username: event.target.value.toLowerCase() }))
-                }
-                placeholder="Gerado automaticamente (ex.: rafael)"
-                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 font-[var(--font-mono)] text-xs outline-none focus:border-[var(--color-terracotta)]"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--color-ink)]">
-                Senha individual
-              </span>
-              <input
-                id="student-form-password"
-                type="text"
-                value={formState.password ?? ''}
-                onChange={(event) =>
-                  setFormState((prev) => ({ ...prev, password: event.target.value }))
-                }
-                placeholder="Gerada automaticamente"
-                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 font-[var(--font-mono)] text-xs outline-none focus:border-[var(--color-terracotta)]"
-              />
-            </label>
-          </div>
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--color-ink)]">Objetivo / Foco</span>
-              <input
-                id="student-form-goal"
-                type="text"
-                value={formState.goal}
-                onChange={(event) =>
-                  setFormState((prev) => ({ ...prev, goal: event.target.value }))
-                }
-                placeholder="Ex.: Reuniões em inglês"
-                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--color-ink)]">Próxima aula</span>
-              <input
-                id="student-form-next-class"
-                type="text"
-                value={formState.nextClass}
-                onChange={(event) =>
-                  setFormState((prev) => ({ ...prev, nextClass: event.target.value }))
-                }
-                placeholder="Ex.: Quarta · 19h30"
-                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
-              />
-            </label>
-          </div>
-
-          <div className="mt-4 space-y-2">
-            <span className="block text-xs font-semibold text-[var(--color-ink)]">
-              Trilha(s) exclusiva(s) liberada(s) para este aluno
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {CATALOG_TRACKS.map((track) => {
-                const selected = (formState.assignedTrackIds ?? []).includes(track.id)
-                return (
+                <div className="flex items-center gap-2">
                   <button
-                    key={track.id}
+                    id="chatgpt-copy-prompt"
                     type="button"
-                    onClick={() => handleToggleTrackSelection(track.id)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                      selected
-                        ? 'bg-[var(--color-forest)] text-white'
-                        : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                    onClick={handleCopyPrompt}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-4 py-2 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+                  >
+                    {promptCopied ? (
+                      <>
+                        <Check
+                          className="h-3.5 w-3.5 text-[var(--color-forest)]"
+                          aria-hidden="true"
+                        />
+                        Prompt copiado!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        Copiar prompt para o ChatGPT
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowImportPanel(false)}
+                    aria-label="Fechar painel de importação"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-hairline)] text-[var(--color-slate-muted)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                id="chatgpt-import-textarea"
+                rows={5}
+                value={chatGptPaste}
+                onChange={(event) => setChatGptPaste(event.target.value)}
+                placeholder={`Cole aqui a resposta do ChatGPT:\n| Nome | Nível | Objetivo | Próxima aula | Anotações |\n| Pedro | B2 | Reuniões | Quinta 19h | Revisar phrasal verbs |`}
+                className="mt-5 w-full rounded-2xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 p-4 font-[var(--font-mono)] text-xs leading-relaxed text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+              />
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                <span className="text-xs font-medium text-[var(--color-slate-muted)]">
+                  {parsedPreview.length > 0
+                    ? `${parsedPreview.length} aluno(s) reconhecido(s) e pronto(s) para importar.`
+                    : 'Cole o texto do ChatGPT acima para ver a prévia automática.'}
+                </span>
+
+                <button
+                  id="chatgpt-confirm-import"
+                  type="button"
+                  disabled={parsedPreview.length === 0}
+                  onClick={handleConfirmImport}
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--color-forest)] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#144a3a] disabled:opacity-45"
+                >
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  Importar{' '}
+                  {parsedPreview.length > 0 ? `${parsedPreview.length} aluno(s)` : 'alunos'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Manual Add / Edit Student Form */}
+          {showFormPanel && (
+            <form
+              onSubmit={handleSubmitForm}
+              className="editorial-card mt-6 rounded-3xl p-6 sm:p-8"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-2xl font-semibold text-[var(--color-ink)]">
+                  {editingId ? 'Editar aluno, condições e acesso' : 'Cadastrar novo aluno'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFormPanel(false)
+                    setEditingId(null)
+                  }}
+                  aria-label="Fechar formulário"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-hairline)] text-[var(--color-slate-muted)]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-4">
+                <label className="block space-y-1.5 sm:col-span-2">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
+                    Nome / Apelido *
+                  </span>
+                  <input
+                    id="student-form-name"
+                    type="text"
+                    required
+                    value={formState.name}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, name: event.target.value }))
+                    }
+                    placeholder="Ex.: Rafael"
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">Nível CEFR</span>
+                  <select
+                    id="student-form-level"
+                    value={formState.level}
+                    onChange={(event) =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        level: event.target.value as StudentCefrLevel,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
+                  >
+                    {LEVELS.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
+                    Status de acesso
+                  </span>
+                  <select
+                    id="student-form-status"
+                    value={formState.status}
+                    onChange={(event) =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        status: event.target.value as StudentStatus,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
+                  >
+                    <option value="ativo">Ativo (liberado)</option>
+                    <option value="trial">Experimental (liberado)</option>
+                    <option value="trancado">Trancado (acesso pausado)</option>
+                    <option value="bloqueado">Bloqueado (sem acesso)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
+                    Login individual (usuário)
+                  </span>
+                  <input
+                    id="student-form-username"
+                    type="text"
+                    value={formState.username ?? ''}
+                    onChange={(event) =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        username: event.target.value.toLowerCase(),
+                      }))
+                    }
+                    placeholder="Gerado automaticamente (ex.: rafael)"
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 font-[var(--font-mono)] text-xs outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
+                    Senha individual
+                  </span>
+                  <input
+                    id="student-form-password"
+                    type="text"
+                    value={formState.password ?? ''}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, password: event.target.value }))
+                    }
+                    placeholder="Gerada automaticamente"
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 font-[var(--font-mono)] text-xs outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
+                    Objetivo / Foco
+                  </span>
+                  <input
+                    id="student-form-goal"
+                    type="text"
+                    value={formState.goal}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, goal: event.target.value }))
+                    }
+                    placeholder="Ex.: Reuniões em inglês"
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
+                    Próxima aula / Horário
+                  </span>
+                  <input
+                    id="student-form-next-class"
+                    type="text"
+                    value={formState.nextClass}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, nextClass: event.target.value }))
+                    }
+                    placeholder="Ex.: Quarta · 19h30"
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
+                    Condições combinadas (plano, duração, remarcação)
+                  </span>
+                  <input
+                    id="student-form-conditions"
+                    type="text"
+                    value={formState.conditions ?? ''}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, conditions: event.target.value }))
+                    }
+                    placeholder="Ex.: 2x/semana · 60 min · Aviso prévio de 12h"
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
+                    Motivo (se trancado ou bloqueado)
+                  </span>
+                  <input
+                    id="student-form-status-reason"
+                    type="text"
+                    value={formState.statusReason ?? ''}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, statusReason: event.target.value }))
+                    }
+                    placeholder="Opcional — exibido ao tentar login"
+                    className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-4 space-y-2">
+                <span className="block text-xs font-semibold text-[var(--color-ink)]">
+                  Trilha(s) exclusiva(s) liberada(s) para este aluno
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {CATALOG_TRACKS.map((track) => {
+                    const selected = (formState.assignedTrackIds ?? []).includes(track.id)
+                    return (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => handleToggleTrackSelection(track.id)}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                          selected
+                            ? 'bg-[var(--color-forest)] text-white'
+                            : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                        }`}
+                      >
+                        [{track.codePrefix}] {track.title.split('·')[0].trim()}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <label className="mt-4 block space-y-1.5">
+                <span className="text-xs font-semibold text-[var(--color-ink)]">
+                  Anotações pedagógicas
+                </span>
+                <textarea
+                  id="student-form-notes"
+                  rows={2}
+                  value={formState.notes}
+                  onChange={(event) =>
+                    setFormState((prev) => ({ ...prev, notes: event.target.value }))
+                  }
+                  className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
+                />
+              </label>
+
+              <div className="mt-5 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowFormPanel(false)}
+                  className="rounded-full border border-[var(--color-hairline-strong)] px-5 py-2.5 text-xs font-semibold text-[var(--color-ink)]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  id="student-form-submit"
+                  type="submit"
+                  className="rounded-full bg-[var(--color-forest)] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#144a3a]"
+                >
+                  {editingId ? 'Salvar alterações' : 'Salvar aluno'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Search & Status + CEFR Filter */}
+          <div className="mt-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-64">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="students-search-input"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar por nome, login ou plano..."
+                  className="w-full rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-2 pl-10 pr-4 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(['ALL', 'ativo', 'trial', 'trancado', 'bloqueado'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      statusFilter === st
+                        ? 'bg-[var(--color-terracotta)] text-white'
+                        : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
                     }`}
                   >
-                    [{track.codePrefix}] {track.title.split('·')[0].trim()}
+                    {st === 'ALL' ? 'Todos' : STATUS_LABELS[st].label}
                   </button>
-                )
-              })}
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setLevelFilter('ALL')}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                  levelFilter === 'ALL'
+                    ? 'bg-[var(--color-ink)] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)]'
+                }`}
+              >
+                CEFR
+              </button>
+              {LEVELS.map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setLevelFilter(lvl)}
+                  className={`rounded-full px-2.5 py-1.5 font-[var(--font-mono)] text-xs font-semibold ${
+                    levelFilter === lvl
+                      ? 'bg-[var(--color-ink)] text-white'
+                      : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)]'
+                  }`}
+                >
+                  {lvl}
+                </button>
+              ))}
             </div>
           </div>
 
-          <label className="mt-4 block space-y-1.5">
-            <span className="text-xs font-semibold text-[var(--color-ink)]">
-              Anotações pedagógicas
-            </span>
-            <textarea
-              id="student-form-notes"
-              rows={2}
-              value={formState.notes}
-              onChange={(event) => setFormState((prev) => ({ ...prev, notes: event.target.value }))}
-              className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
-            />
-          </label>
+          {/* Students Grid */}
+          <div className="mt-6 grid gap-5 md:grid-cols-2">
+            {filteredStudents.map((student) => {
+              const statusMeta = STATUS_LABELS[student.status]
+              const assignedTracks = CATALOG_TRACKS.filter((t) =>
+                student.assignedTrackIds.includes(t.id),
+              )
+              const isPasswordVisible = revealedPasswordIds.includes(student.id)
+              const isRestricted = student.status === 'trancado' || student.status === 'bloqueado'
 
-          <div className="mt-5 flex justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={() => setShowFormPanel(false)}
-              className="rounded-full border border-[var(--color-hairline-strong)] px-5 py-2.5 text-xs font-semibold text-[var(--color-ink)]"
-            >
-              Cancelar
-            </button>
-            <button
-              id="student-form-submit"
-              type="submit"
-              className="rounded-full bg-[var(--color-forest)] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#144a3a]"
-            >
-              {editingId ? 'Salvar alterações' : 'Salvar aluno'}
-            </button>
-          </div>
-        </form>
-      )}
+              return (
+                <article
+                  key={student.id}
+                  className={`editorial-card flex flex-col justify-between rounded-2xl p-6 ${
+                    isRestricted ? 'opacity-90' : ''
+                  }`}
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-1 font-[var(--font-mono)] text-xs font-semibold text-white">
+                          {student.level}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.className}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                      </div>
 
-      {/* Metrics Strip */}
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="editorial-card rounded-2xl p-5">
-          <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-            Alunos com login
-          </span>
-          <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-ink)]">
-            {students.length}
-          </p>
-        </div>
-        <div className="editorial-card rounded-2xl p-5">
-          <span className="text-xs font-medium text-[var(--color-slate-muted)]">Ativos</span>
-          <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-forest)]">
-            {activeCount}
-          </p>
-        </div>
-        <div className="editorial-card rounded-2xl p-5">
-          <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-            Diagnóstico / Trial
-          </span>
-          <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-ochre)]">
-            {trialCount}
-          </p>
-        </div>
-        <div className="editorial-card rounded-2xl p-5">
-          <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-            Trilhas exclusivas
-          </span>
-          <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-terracotta)]">
-            {totalAssignedTracks}
-          </p>
-        </div>
-      </div>
-
-      {/* Search & Filter */}
-      <div className="mt-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="relative w-full max-w-sm">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            id="students-search-input"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por nome, login ou trilha..."
-            className="w-full rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-2.5 pl-10 pr-4 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
-          />
-        </div>
-
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="tablist"
-          aria-label="Filtrar alunos por nível"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={levelFilter === 'ALL'}
-            onClick={() => setLevelFilter('ALL')}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              levelFilter === 'ALL'
-                ? 'bg-[var(--color-ink)] text-white'
-                : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            Todos
-          </button>
-          {LEVELS.map((lvl) => (
-            <button
-              key={lvl}
-              type="button"
-              role="tab"
-              aria-selected={levelFilter === lvl}
-              onClick={() => setLevelFilter(lvl)}
-              className={`rounded-full px-3.5 py-1.5 font-[var(--font-mono)] text-xs font-semibold transition-colors ${
-                levelFilter === lvl
-                  ? 'bg-[var(--color-ink)] text-white'
-                  : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-              }`}
-            >
-              {lvl}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Students Grid */}
-      <div className="mt-6 grid gap-5 md:grid-cols-2">
-        {filteredStudents.map((student) => {
-          const statusMeta = STATUS_LABELS[student.status]
-          const assignedTracks = CATALOG_TRACKS.filter((t) =>
-            student.assignedTrackIds.includes(t.id),
-          )
-          const isPasswordVisible = revealedPasswordIds.includes(student.id)
-
-          return (
-            <article
-              key={student.id}
-              className="editorial-card flex flex-col justify-between rounded-2xl p-6"
-            >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-1 font-[var(--font-mono)] text-xs font-semibold text-white">
-                      {student.level}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.className}`}
-                    >
-                      {statusMeta.label}
-                    </span>
-                  </div>
-
-                  <span className="font-[var(--font-mono)] text-xs text-[var(--color-slate-muted)]">
-                    {student.nextClass}
-                  </span>
-                </div>
-
-                <h3 className="mt-4 text-xl font-semibold text-[var(--color-ink)]">
-                  {student.name}
-                </h3>
-                <p className="mt-1 text-sm font-medium text-[var(--color-terracotta)]">
-                  {student.goal}
-                </p>
-
-                {/* Individual Login + Password Box */}
-                <div className="mt-4 space-y-2 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-3.5 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span>
-                        <span className="text-[var(--color-slate-muted)]">Login: </span>
-                        <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
-                          {student.username}
-                        </code>
-                      </span>
-                      <span>
-                        <span className="text-[var(--color-slate-muted)]">Senha: </span>
-                        <code className="font-[var(--font-mono)] font-semibold text-[var(--color-forest)]">
-                          {isPasswordVisible ? student.password : '••••••••'}
-                        </code>
+                      <span className="font-[var(--font-mono)] text-xs text-[var(--color-slate-muted)]">
+                        {student.nextClass}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <h3 className="mt-4 text-xl font-semibold text-[var(--color-ink)]">
+                      {student.name}
+                    </h3>
+                    <p className="mt-1 text-sm font-medium text-[var(--color-terracotta)]">
+                      {student.goal}
+                    </p>
+
+                    {student.conditions && (
+                      <p className="mt-2 text-xs text-[var(--color-slate-muted)]">
+                        <strong className="text-[var(--color-ink)]">Condições:</strong>{' '}
+                        {student.conditions}
+                      </p>
+                    )}
+
+                    {/* Individual Login + Password Box */}
+                    <div className="mt-3.5 space-y-2 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-3.5 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span>
+                            <span className="text-[var(--color-slate-muted)]">Login: </span>
+                            <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
+                              {student.username}
+                            </code>
+                          </span>
+                          <span>
+                            <span className="text-[var(--color-slate-muted)]">Senha: </span>
+                            <code className="font-[var(--font-mono)] font-semibold text-[var(--color-forest)]">
+                              {isPasswordVisible ? student.password : '••••••••'}
+                            </code>
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleRevealPassword(student.id)}
+                            title={isPasswordVisible ? 'Ocultar senha' : 'Ver senha'}
+                            aria-label={
+                              isPasswordVisible
+                                ? `Ocultar senha de ${student.name}`
+                                : `Mostrar senha de ${student.name}`
+                            }
+                            className="rounded-full p-1 text-[var(--color-slate-muted)] hover:bg-[var(--color-chalk)] hover:text-[var(--color-ink)]"
+                          >
+                            {isPasswordVisible ? (
+                              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onRegeneratePassword(student.id)}
+                            title="Gerar nova senha"
+                            aria-label={`Gerar nova senha para ${student.name}`}
+                            className="rounded-full p-1 text-[var(--color-slate-muted)] hover:bg-[var(--color-chalk)] hover:text-[var(--color-ink)]"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-hairline)] pt-2">
+                        {/* Quick Lock / Block / Reactivate Controls */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {isRestricted ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSetStudentStatus(student, 'ativo')}
+                              className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#144a3a]"
+                            >
+                              <Unlock className="h-3 w-3" aria-hidden="true" />
+                              Reativar acesso
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleSetStudentStatus(student, 'trancado')}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#d6b272] bg-[#fbf3e2] px-2.5 py-1 text-[11px] font-semibold text-[#8c570f] hover:bg-[#f4e4c1]"
+                              >
+                                <PauseCircle className="h-3 w-3" aria-hidden="true" />
+                                Trancar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSetStudentStatus(student, 'bloqueado')}
+                                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-terracotta)]/40 bg-[var(--color-terracotta-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-terracotta-dark)] hover:bg-[#f6d9d1]"
+                              >
+                                <Ban className="h-3 w-3" aria-hidden="true" />
+                                Bloquear
+                              </button>
+                            </>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyInvite(student)}
+                          className="inline-flex items-center gap-1 rounded-full bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs hover:bg-[var(--color-ivory-deep)]"
+                        >
+                          {copiedInviteId === student.id ? (
+                            <>
+                              <Check
+                                className="h-3 w-3 text-[var(--color-forest)]"
+                                aria-hidden="true"
+                              />
+                              Copiado
+                            </>
+                          ) : (
+                            <>
+                              <Share2 className="h-3 w-3" aria-hidden="true" />
+                              Copiar convite
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Assigned Tracks Badges */}
+                    {assignedTracks.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {assignedTracks.map((track) => (
+                          <span
+                            key={track.id}
+                            className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]"
+                          >
+                            {track.codePrefix} · {track.lessonCount} aulas
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {student.notes && (
+                      <p className="mt-3 text-xs leading-relaxed text-[var(--color-slate-muted)]">
+                        {student.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-hairline)] pt-4">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => toggleRevealPassword(student.id)}
-                        title={isPasswordVisible ? 'Ocultar senha' : 'Ver senha'}
-                        aria-label={
-                          isPasswordVisible
-                            ? `Ocultar senha de ${student.name}`
-                            : `Mostrar senha de ${student.name}`
+                        onClick={() => onOpenLiveRoom(student)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-terracotta)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
+                      >
+                        <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                        Sala ao Vivo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onScheduleForStudent({
+                            studentName: student.name,
+                            level: student.level,
+                            goal: student.goal,
+                            preferredSchedule: student.nextClass,
+                            notes: student.notes,
+                          })
                         }
-                        className="rounded-full p-1 text-[var(--color-slate-muted)] hover:bg-[var(--color-chalk)] hover:text-[var(--color-ink)]"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a]"
                       >
-                        {isPasswordVisible ? (
-                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
+                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                        Agendar aula
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditForm(student)}
+                        aria-label={`Editar ${student.name}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-hairline-strong)] hover:text-[var(--color-ink)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        Editar
                       </button>
                       <button
                         type="button"
-                        onClick={() => onRegeneratePassword(student.id)}
-                        title="Gerar nova senha"
-                        aria-label={`Gerar nova senha para ${student.name}`}
-                        className="rounded-full p-1 text-[var(--color-slate-muted)] hover:bg-[var(--color-chalk)] hover:text-[var(--color-ink)]"
+                        onClick={() => onRemoveStudent(student.id)}
+                        aria-label={`Remover ${student.name}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-terracotta)] hover:text-[var(--color-terracotta)]"
                       >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
-
-                  <div className="flex justify-end border-t border-[var(--color-hairline)] pt-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCopyInvite(student)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-chalk)] px-3 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs hover:bg-[var(--color-ivory-deep)]"
-                    >
-                      {copiedInviteId === student.id ? (
-                        <>
-                          <Check
-                            className="h-3 w-3 text-[var(--color-forest)]"
-                            aria-hidden="true"
-                          />
-                          Login e senha copiados
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="h-3 w-3" aria-hidden="true" />
-                          Copiar convite (login + senha)
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Assigned Tracks Badges */}
-                {assignedTracks.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {assignedTracks.map((track) => (
-                      <span
-                        key={track.id}
-                        className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]"
-                      >
-                        {track.codePrefix} · {track.lessonCount} aulas
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {student.notes && (
-                  <p className="mt-3 text-xs leading-relaxed text-[var(--color-slate-muted)]">
-                    {student.notes}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-hairline)] pt-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpenLiveRoom(student)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-terracotta)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
-                  >
-                    <Video className="h-3.5 w-3.5" aria-hidden="true" />
-                    Sala ao Vivo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onScheduleForStudent({
-                        studentName: student.name,
-                        level: student.level,
-                        goal: student.goal,
-                        preferredSchedule: student.nextClass,
-                        notes: student.notes,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a]"
-                  >
-                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                    Agendar aula
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEditForm(student)}
-                    aria-label={`Editar ${student.name}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-hairline-strong)] hover:text-[var(--color-ink)]"
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveStudent(student.id)}
-                    aria-label={`Remover ${student.name}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-terracotta)] hover:text-[var(--color-terracotta)]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            </article>
-          )
-        })}
-      </div>
+                </article>
+              )
+            })}
+          </div>
+        </>
+      )}
     </section>
   )
 }

@@ -38,11 +38,14 @@ function normalizeLevel(value?: string): StudentCefrLevel {
 function normalizeStatus(value?: string): StudentStatus {
   if (!value) return 'ativo'
   const lower = value.toLowerCase()
+  if (lower.includes('bloq') || lower.includes('suspens')) {
+    return 'bloqueado'
+  }
+  if (lower.includes('tranc') || lower.includes('pausa') || lower.includes('inativ')) {
+    return 'trancado'
+  }
   if (lower.includes('trial') || lower.includes('experi') || lower.includes('avalia')) {
     return 'trial'
-  }
-  if (lower.includes('pausa') || lower.includes('inativ')) {
-    return 'pausa'
   }
   return 'ativo'
 }

@@ -11,6 +11,9 @@ export const DEFAULT_CLASSROOM_GROUPS: ClassroomGroup[] = [
     name: 'Turma Conversação · Real Life B1',
     level: 'B1',
     schedule: 'Terças e Quintas · 19h00',
+    conditions: '2x/semana · 60 min · Reposição avisando 24h antes · Material incluso',
+    maxStudents: 4,
+    status: 'em-andamento',
     studentIds: ['student-andreza', 'student-daniela'],
     trackId: 'english-in-real-life',
     roomSlug: buildGroupRoomSlug('conversacao-real-life-b1'),
@@ -22,6 +25,9 @@ export const DEFAULT_CLASSROOM_GROUPS: ClassroomGroup[] = [
     name: 'Turma Base Sólida · A1–A2',
     level: 'A1',
     schedule: 'Segundas e Quartas · 20h00',
+    conditions: '2x/semana · 60 min · Aulas ao vivo + revisão semanal · Máx. 6 alunos',
+    maxStudents: 6,
+    status: 'aberta',
     studentIds: ['student-dair', 'student-santero', 'student-danilo', 'student-venceslau'],
     trackId: 'gravado-basico',
     roomSlug: buildGroupRoomSlug('base-solida-a1'),
@@ -33,6 +39,9 @@ export const DEFAULT_CLASSROOM_GROUPS: ClassroomGroup[] = [
     name: 'Turma Gastronomia & Viagens',
     level: 'A2',
     schedule: 'Sábados · 10h00',
+    conditions: '1x/semana · 60 min · Foco em prática oral e vocabulário aplicado',
+    maxStudents: 4,
+    status: 'em-andamento',
     studentIds: ['student-amanda', 'student-carolina'],
     trackId: 'higher-gastronomy',
     roomSlug: buildGroupRoomSlug('gastronomia-e-viagens'),
@@ -48,6 +57,24 @@ function createGroupId(): string {
   return `grp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 }
 
+function hydrateGroup(raw: Partial<ClassroomGroup>): ClassroomGroup {
+  const name = raw.name?.trim() || 'Nova Turma'
+  return {
+    id: raw.id || createGroupId(),
+    name,
+    level: raw.level || 'B1',
+    schedule: raw.schedule || 'A combinar',
+    conditions: raw.conditions || '60 min por encontro · Remarcação com 24h de antecedência',
+    maxStudents: typeof raw.maxStudents === 'number' && raw.maxStudents > 0 ? raw.maxStudents : 6,
+    status: raw.status || 'aberta',
+    studentIds: Array.isArray(raw.studentIds) ? raw.studentIds : [],
+    trackId: raw.trackId || 'gravado-basico',
+    roomSlug: raw.roomSlug || buildGroupRoomSlug(name),
+    provider: raw.provider || 'jitsi',
+    customMeetingUrl: raw.customMeetingUrl || '',
+  }
+}
+
 function loadGroups(): ClassroomGroup[] {
   if (typeof window === 'undefined') return DEFAULT_CLASSROOM_GROUPS
   try {
@@ -55,7 +82,7 @@ function loadGroups(): ClassroomGroup[] {
     if (!raw) return DEFAULT_CLASSROOM_GROUPS
     const parsed = JSON.parse(raw) as unknown
     return Array.isArray(parsed) && parsed.length > 0
-      ? (parsed as ClassroomGroup[])
+      ? parsed.map((item) => hydrateGroup(item as Partial<ClassroomGroup>))
       : DEFAULT_CLASSROOM_GROUPS
   } catch {
     return DEFAULT_CLASSROOM_GROUPS

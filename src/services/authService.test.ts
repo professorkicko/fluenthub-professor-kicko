@@ -3,6 +3,7 @@ import { DEFAULT_STUDENTS } from '../data/defaultStudents'
 import {
   DEFAULT_TEACHER_PIN,
   authenticateStudent,
+  authenticateStudentDetailed,
   authenticateTeacher,
   buildStudentInviteMessage,
   generateStudentPassword,
@@ -31,6 +32,38 @@ describe('authService', () => {
     expect(authenticateStudent('amanda', 'wrongpass', DEFAULT_STUDENTS)).toBeNull()
     expect(authenticateStudent('amanda', '', DEFAULT_STUDENTS)).toBeNull()
     expect(authenticateStudent('unknown', 'gastro2026', DEFAULT_STUDENTS)).toBeNull()
+  })
+
+  it('rejects trancado and bloqueado students with explicit Portuguese status messages', () => {
+    const lockedList = DEFAULT_STUDENTS.map((s) =>
+      s.username === 'amanda'
+        ? { ...s, status: 'trancado' as const, statusReason: 'Pausa para viagem' }
+        : s.username === 'andreza'
+          ? { ...s, status: 'bloqueado' as const, statusReason: 'Pendência financeira' }
+          : s,
+    )
+
+    const trancadoResult = authenticateStudentDetailed('amanda', 'gastro2026', lockedList)
+    expect(trancadoResult.ok).toBe(false)
+    if (!trancadoResult.ok) {
+      expect(trancadoResult.reason).toBe('trancado')
+      expect(trancadoResult.message).toMatch(/matrícula está trancada/i)
+      expect(trancadoResult.message).toContain('Pausa para viagem')
+    }
+    expect(authenticateStudent('amanda', 'gastro2026', lockedList)).toBeNull()
+
+    const bloqueadoResult = authenticateStudentDetailed('andreza', 'reallife2026', lockedList)
+    expect(bloqueadoResult.ok).toBe(false)
+    if (!bloqueadoResult.ok) {
+      expect(bloqueadoResult.reason).toBe('bloqueado')
+      expect(bloqueadoResult.message).toMatch(/acesso está bloqueado/i)
+      expect(bloqueadoResult.message).toContain('Pendência financeira')
+    }
+    expect(authenticateStudent('andreza', 'reallife2026', lockedList)).toBeNull()
+
+    // Active student continues to authenticate normally
+    const activeResult = authenticateStudentDetailed('santero', 'onroad2026', lockedList)
+    expect(activeResult.ok).toBe(true)
   })
 
   it('authenticates teacher with valid identifier and password', () => {
