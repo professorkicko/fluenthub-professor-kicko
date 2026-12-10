@@ -1,0 +1,60 @@
+import { ExternalLink, GraduationCap } from 'lucide-react'
+import type { NavigationTab } from '../types/learning'
+
+interface FooterProps {
+  onNavigate: (tab: NavigationTab) => void
+}
+
+export function Footer({ onNavigate }: FooterProps) {
+  return (
+    <footer className="border-t border-[var(--color-hairline)] bg-[var(--color-ink)] text-[#cfd6e3]">
+      <div className="mx-auto flex max-w-6xl flex-col justify-between gap-8 px-5 py-12 sm:px-8 md:flex-row md:items-center">
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-2.5 text-white">
+            <GraduationCap className="h-5 w-5 text-[var(--color-terracotta)]" aria-hidden="true" />
+            <span className="font-[var(--font-display)] text-lg font-semibold">
+              FluentHub · Professor Kicko
+            </span>
+          </div>
+          <p className="max-w-md text-sm text-[#a6b1c4]">
+            Plataforma de inglês com foco em clareza, pronúncia natural e revisão consistente — do
+            A2 ao B2.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-5 text-sm">
+          <button
+            type="button"
+            onClick={() => onNavigate('aulas')}
+            className="transition-colors hover:text-white"
+          >
+            Trilhas &amp; Aulas
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('pratica')}
+            className="transition-colors hover:text-white"
+          >
+            Prática
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('progresso')}
+            className="transition-colors hover:text-white"
+          >
+            Progresso
+          </button>
+          <a
+            href="https://github.com/professorkicko/fluenthub-professor-kicko"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-white underline decoration-[var(--color-terracotta)] underline-offset-4 hover:text-[#f0a28e]"
+          >
+            GitHub
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+    </footer>
+  )
+}
