@@ -6,7 +6,13 @@ import type {
   StudentStatus,
 } from '../types/learning'
 
-export type ParsedStudentInput = Omit<StudentRecord, 'id' | 'updatedAt'>
+export type ParsedStudentInput = Omit<
+  StudentRecord,
+  'id' | 'updatedAt' | 'accessCode' | 'assignedTrackIds'
+> & {
+  accessCode?: string
+  assignedTrackIds?: string[]
+}
 
 const VALID_LEVELS: StudentCefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1']
 

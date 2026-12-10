@@ -3,17 +3,26 @@ import {
   Check,
   Copy,
   Download,
+  KeyRound,
   Lock,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
+  Share2,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
-  Users,
   X,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { CATALOG_TRACKS } from '../data/catalog'
+import {
+  buildStudentInviteMessage,
+  isSupabaseConfigured,
+  setTeacherPin,
+} from '../services/authService'
 import type {
   BookingDraft,
   StudentCefrLevel,
@@ -27,12 +36,14 @@ import {
 } from '../utils/chatgptImport'
 
 interface StudentsViewProps {
+  isTeacher: boolean
   students: StudentRecord[]
+  onRequireTeacherLogin: () => void
   onAddStudent: (student: ParsedStudentInput) => void
   onUpdateStudent: (id: string, patch: Partial<ParsedStudentInput>) => void
   onRemoveStudent: (id: string) => void
+  onRegenerateAccessCode: (id: string) => void
   onImportStudents: (incoming: ParsedStudentInput[]) => { added: number; updated: number }
-  onLoadDemoStudents: () => void
   onScheduleForStudent: (draft: Partial<BookingDraft>) => void
 }
 
@@ -61,26 +72,34 @@ const EMPTY_FORM: ParsedStudentInput = {
   notes: '',
   status: 'ativo',
   source: 'manual',
+  accessCode: '',
+  assignedTrackIds: ['gravado-basico'],
 }
 
 export function StudentsView({
+  isTeacher,
   students,
+  onRequireTeacherLogin,
   onAddStudent,
   onUpdateStudent,
   onRemoveStudent,
+  onRegenerateAccessCode,
   onImportStudents,
-  onLoadDemoStudents,
   onScheduleForStudent,
 }: StudentsViewProps) {
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState<'ALL' | StudentCefrLevel>('ALL')
   const [showImportPanel, setShowImportPanel] = useState(false)
   const [showFormPanel, setShowFormPanel] = useState(false)
+  const [showSecurityPanel, setShowSecurityPanel] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [formState, setFormState] = useState<ParsedStudentInput>(EMPTY_FORM)
   const [chatGptPaste, setChatGptPaste] = useState('')
   const [promptCopied, setPromptCopied] = useState(false)
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null)
   const [importFeedback, setImportFeedback] = useState<string | null>(null)
+  const [newPinInput, setNewPinInput] = useState('')
+  const [pinSaved, setPinSaved] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const parsedPreview = useMemo(() => parseChatGptStudents(chatGptPaste), [chatGptPaste])
@@ -93,14 +112,40 @@ export function StudentsView({
         !query ||
         student.name.toLowerCase().includes(query) ||
         student.goal.toLowerCase().includes(query) ||
+        student.accessCode.toLowerCase().includes(query) ||
         student.notes.toLowerCase().includes(query)
       return matchesLevel && matchesQuery
     })
   }, [students, search, levelFilter])
 
+  if (!isTeacher) {
+    return (
+      <section className="mx-auto max-w-2xl px-5 py-20 text-center sm:px-8">
+        <div className="editorial-card rounded-3xl p-10">
+          <Lock className="mx-auto h-10 w-10 text-[var(--color-terracotta)]" aria-hidden="true" />
+          <h1 className="mt-4 text-3xl font-semibold text-[var(--color-ink)]">
+            Área restrita ao Professor Kicko
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)]">
+            O gerenciamento de alunos, códigos individuais de acesso e trilhas atribuídas é visível
+            apenas quando você entra com o login de Professor.
+          </p>
+          <button
+            id="students-gate-teacher-login"
+            type="button"
+            onClick={onRequireTeacherLogin}
+            className="mt-6 rounded-full bg-[var(--color-ink)] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-terracotta)]"
+          >
+            Entrar como Professor
+          </button>
+        </div>
+      </section>
+    )
+  }
+
   const activeCount = students.filter((s) => s.status === 'ativo').length
   const trialCount = students.filter((s) => s.status === 'trial').length
-  const chatGptCount = students.filter((s) => s.source === 'chatgpt').length
+  const totalAssignedTracks = new Set(students.flatMap((s) => s.assignedTrackIds)).size
 
   const handleCopyPrompt = async () => {
     try {
@@ -112,11 +157,23 @@ export function StudentsView({
     }
   }
 
+  const handleCopyInvite = async (student: StudentRecord) => {
+    try {
+      await navigator.clipboard.writeText(buildStudentInviteMessage(student))
+      setCopiedInviteId(student.id)
+      window.setTimeout(() => {
+        setCopiedInviteId((current) => (current === student.id ? null : current))
+      }, 2200)
+    } catch {
+      setCopiedInviteId(null)
+    }
+  }
+
   const handleConfirmImport = () => {
     if (parsedPreview.length === 0) return
     const result = onImportStudents(parsedPreview)
     setImportFeedback(
-      `Importação concluída: ${result.added} novo(s) aluno(s) e ${result.updated} atualizado(s).`,
+      `Importação concluída: ${result.added} novo(s) aluno(s) (com código individual gerado) e ${result.updated} atualizado(s).`,
     )
     setChatGptPaste('')
     setShowImportPanel(false)
@@ -139,9 +196,23 @@ export function StudentsView({
       notes: student.notes,
       status: student.status,
       source: student.source,
+      accessCode: student.accessCode,
+      assignedTrackIds: student.assignedTrackIds,
     })
     setShowFormPanel(true)
     setShowImportPanel(false)
+  }
+
+  const handleToggleTrackSelection = (trackId: string) => {
+    setFormState((prev) => {
+      const current = prev.assignedTrackIds ?? []
+      const exists = current.includes(trackId)
+      const next = exists ? current.filter((id) => id !== trackId) : [...current, trackId]
+      return {
+        ...prev,
+        assignedTrackIds: next.length > 0 ? next : [trackId],
+      }
+    })
   }
 
   const handleSubmitForm = (event: React.FormEvent) => {
@@ -165,6 +236,15 @@ export function StudentsView({
     setShowFormPanel(false)
     setEditingId(null)
     setFormState(EMPTY_FORM)
+  }
+
+  const handleSaveTeacherPin = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (newPinInput.trim().length < 4) return
+    setTeacherPin(newPinInput.trim())
+    setNewPinInput('')
+    setPinSaved(true)
+    window.setTimeout(() => setPinSaved(false), 2500)
   }
 
   const handleExportJson = () => {
@@ -217,21 +297,21 @@ export function StudentsView({
               Painel do Professor Kicko
             </p>
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-forest)]">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              Privado · salvo apenas no navegador
+              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+              Acessos individuais ativos · pronto para Supabase
             </span>
           </div>
           <h1 className="mt-2 text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">
             Alunos &amp; Turmas
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)]">
-            Traga seus alunos das conversas do ChatGPT colando a lista ou tabela abaixo, acompanhe
-            nível CEFR, metas e agende a próxima aula em 1 clique — sem expor dados pessoais no
-            GitHub público.
+            Cada aluno possui um <strong>código de acesso exclusivo</strong> vinculado à sua trilha.
+            Clique em <strong>Copiar convite</strong> para enviar o link pronto de login no WhatsApp
+            ou importe novos alunos direto do ChatGPT.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             id="students-open-chatgpt-import"
             type="button"
@@ -239,7 +319,7 @@ export function StudentsView({
               setShowImportPanel((prev) => !prev)
               setShowFormPanel(false)
             }}
-            className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)] sm:text-sm"
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)] sm:text-sm"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             Importar do ChatGPT
@@ -256,22 +336,32 @@ export function StudentsView({
           </button>
 
           <button
+            id="students-toggle-security"
+            type="button"
+            onClick={() => setShowSecurityPanel((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+          >
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+            Senha &amp; Nuvem
+          </button>
+
+          <button
             id="students-export-json"
             type="button"
             onClick={handleExportJson}
             disabled={students.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)] disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)] disabled:opacity-45"
             title="Baixar backup JSON privado"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Backup JSON
+            Backup
           </button>
 
           <button
             id="students-upload-json"
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
             title="Restaurar arquivo JSON ou CSV"
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -286,6 +376,65 @@ export function StudentsView({
           />
         </div>
       </div>
+
+      {/* Security & Supabase Readiness Panel */}
+      {showSecurityPanel && (
+        <div className="editorial-card mt-6 grid gap-6 rounded-3xl p-6 md:grid-cols-2">
+          <form onSubmit={handleSaveTeacherPin} className="space-y-3">
+            <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-terracotta)]">
+              Alterar PIN do Professor
+            </p>
+            <p className="text-xs leading-relaxed text-[var(--color-slate-muted)]">
+              Personalize a senha de acesso do Professor neste navegador (mínimo 4 caracteres) ou
+              defina <code className="font-[var(--font-mono)]">VITE_TEACHER_PIN</code> nas variáveis
+              do GitHub Actions.
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                id="teacher-new-pin-input"
+                type="password"
+                minLength={4}
+                required
+                value={newPinInput}
+                onChange={(event) => setNewPinInput(event.target.value)}
+                placeholder="Novo PIN do professor"
+                className="flex-1 rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2 text-xs outline-none focus:border-[var(--color-terracotta)]"
+              />
+              <button
+                id="teacher-save-pin-button"
+                type="submit"
+                className="rounded-full bg-[var(--color-ink)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-terracotta)]"
+              >
+                Atualizar PIN
+              </button>
+            </div>
+            {pinSaved && (
+              <p className="text-xs font-semibold text-[var(--color-forest)]">
+                PIN do Professor atualizado!
+              </p>
+            )}
+          </form>
+
+          <div className="space-y-2 border-t border-[var(--color-hairline)] pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+            <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-forest)]">
+              Pronto para Supabase (Nuvem)
+            </p>
+            <p className="text-xs leading-relaxed text-[var(--color-slate-muted)]">
+              Status atual:{' '}
+              <strong className="text-[var(--color-ink)]">
+                {isSupabaseConfigured()
+                  ? 'Conectado ao Supabase'
+                  : 'Modo Portal Local (GitHub Pages)'}
+              </strong>
+              . Quando quiser sincronizar login e progresso entre celular e PC, basta criar um
+              projeto gratuito no Supabase, rodar{' '}
+              <code className="font-[var(--font-mono)]">supabase/schema.sql</code> e configurar{' '}
+              <code className="font-[var(--font-mono)]">VITE_SUPABASE_URL</code> e{' '}
+              <code className="font-[var(--font-mono)]">VITE_SUPABASE_ANON_KEY</code>.
+            </p>
+          </div>
+        </div>
+      )}
 
       {importFeedback && (
         <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-forest)]/30 bg-[var(--color-forest-soft)] px-5 py-3.5 text-sm font-medium text-[var(--color-forest)]">
@@ -310,11 +459,11 @@ export function StudentsView({
                 Ponte direta ChatGPT → FluentHub
               </p>
               <h2 className="mt-1.5 text-2xl font-semibold text-[var(--color-ink)]">
-                Importar alunos das suas aulas no ChatGPT
+                Importar novos alunos do ChatGPT
               </h2>
               <p className="mt-1.5 text-sm text-[var(--color-slate-muted)]">
-                1. Clique em <strong>Copiar prompt</strong> e envie no seu ChatGPT. 2. Cole a
-                resposta abaixo (aceita tabela Markdown, lista com traços, CSV ou JSON).
+                Cada aluno importado recebe automaticamente um <strong>código de acesso</strong>{' '}
+                para entrar na plataforma.
               </p>
             </div>
 
@@ -350,10 +499,10 @@ export function StudentsView({
 
           <textarea
             id="chatgpt-import-textarea"
-            rows={6}
+            rows={5}
             value={chatGptPaste}
             onChange={(event) => setChatGptPaste(event.target.value)}
-            placeholder={`Cole aqui a resposta do ChatGPT. Exemplos aceitos:\n| Nome | Nível | Objetivo | Próxima aula | Anotações |\n| Ana | B1 | Entrevista técnica | Terça 19h | Praticar método STAR |\n- Bruno (A2) - Viagem para Londres - Quinta 20h - Aeroporto e hotel`}
+            placeholder={`Cole aqui a resposta do ChatGPT:\n| Nome | Nível | Objetivo | Próxima aula | Anotações |\n| Pedro | B2 | Reuniões | Quinta 19h | Revisar phrasal verbs |`}
             className="mt-5 w-full rounded-2xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 p-4 font-[var(--font-mono)] text-xs leading-relaxed text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
           />
 
@@ -375,37 +524,6 @@ export function StudentsView({
               Importar {parsedPreview.length > 0 ? `${parsedPreview.length} aluno(s)` : 'alunos'}
             </button>
           </div>
-
-          {parsedPreview.length > 0 && (
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-ivory)]/40">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[var(--color-hairline)] text-[var(--color-slate-muted)]">
-                    <th className="px-4 py-2.5 font-semibold">Nome</th>
-                    <th className="px-4 py-2.5 font-semibold">Nível</th>
-                    <th className="px-4 py-2.5 font-semibold">Objetivo</th>
-                    <th className="px-4 py-2.5 font-semibold">Próxima aula</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-hairline)]">
-                  {parsedPreview.slice(0, 8).map((item, index) => (
-                    <tr key={`${item.name}-${index}`}>
-                      <td className="px-4 py-2.5 font-semibold text-[var(--color-ink)]">
-                        {item.name}
-                      </td>
-                      <td className="px-4 py-2.5 font-[var(--font-mono)] text-[var(--color-forest)]">
-                        {item.level}
-                      </td>
-                      <td className="px-4 py-2.5 text-[var(--color-slate-muted)]">{item.goal}</td>
-                      <td className="px-4 py-2.5 text-[var(--color-slate-muted)]">
-                        {item.nextClass}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
       )}
 
@@ -414,7 +532,7 @@ export function StudentsView({
         <form onSubmit={handleSubmitForm} className="editorial-card mt-6 rounded-3xl p-6 sm:p-8">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-2xl font-semibold text-[var(--color-ink)]">
-              {editingId ? 'Editar aluno' : 'Cadastrar novo aluno'}
+              {editingId ? 'Editar aluno e acesso' : 'Cadastrar novo aluno'}
             </h2>
             <button
               type="button"
@@ -429,8 +547,8 @@ export function StudentsView({
             </button>
           </div>
 
-          <div className="mt-5 grid gap-4 sm:grid-cols-3">
-            <label className="block space-y-1.5">
+          <div className="mt-5 grid gap-4 sm:grid-cols-4">
+            <label className="block space-y-1.5 sm:col-span-2">
               <span className="text-xs font-semibold text-[var(--color-ink)]">
                 Nome / Apelido *
               </span>
@@ -488,7 +606,26 @@ export function StudentsView({
             </label>
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--color-ink)]">
+                Código de acesso individual
+              </span>
+              <input
+                id="student-form-access-code"
+                type="text"
+                value={formState.accessCode ?? ''}
+                onChange={(event) =>
+                  setFormState((prev) => ({
+                    ...prev,
+                    accessCode: event.target.value.toUpperCase(),
+                  }))
+                }
+                placeholder="Gerado automaticamente"
+                className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 font-[var(--font-mono)] text-xs uppercase outline-none focus:border-[var(--color-terracotta)]"
+              />
+            </label>
+
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-[var(--color-ink)]">Objetivo / Foco</span>
               <input
@@ -498,7 +635,7 @@ export function StudentsView({
                 onChange={(event) =>
                   setFormState((prev) => ({ ...prev, goal: event.target.value }))
                 }
-                placeholder="Ex.: Reuniões de produto em inglês"
+                placeholder="Ex.: Reuniões em inglês"
                 className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
               />
             </label>
@@ -518,16 +655,40 @@ export function StudentsView({
             </label>
           </div>
 
+          <div className="mt-4 space-y-2">
+            <span className="block text-xs font-semibold text-[var(--color-ink)]">
+              Trilhas liberadas para este aluno
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {CATALOG_TRACKS.map((track) => {
+                const selected = (formState.assignedTrackIds ?? []).includes(track.id)
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    onClick={() => handleToggleTrackSelection(track.id)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      selected
+                        ? 'bg-[var(--color-forest)] text-white'
+                        : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                    }`}
+                  >
+                    [{track.codePrefix}] {track.title.split('·')[0].trim()}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
           <label className="mt-4 block space-y-1.5">
             <span className="text-xs font-semibold text-[var(--color-ink)]">
-              Anotações pedagógicas (última aula / próximo foco)
+              Anotações pedagógicas
             </span>
             <textarea
               id="student-form-notes"
               rows={2}
               value={formState.notes}
               onChange={(event) => setFormState((prev) => ({ ...prev, notes: event.target.value }))}
-              placeholder="Ex.: Excelente evolução em listening; revisar connected speech na próxima sessão."
               className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-terracotta)]"
             />
           </label>
@@ -555,7 +716,7 @@ export function StudentsView({
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="editorial-card rounded-2xl p-5">
           <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-            Total de alunos
+            Alunos com acesso
           </span>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-ink)]">
             {students.length}
@@ -569,7 +730,7 @@ export function StudentsView({
         </div>
         <div className="editorial-card rounded-2xl p-5">
           <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-            Aulas experimentais
+            Diagnóstico / Trial
           </span>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-ochre)]">
             {trialCount}
@@ -577,196 +738,216 @@ export function StudentsView({
         </div>
         <div className="editorial-card rounded-2xl p-5">
           <span className="text-xs font-medium text-[var(--color-slate-muted)]">
-            Importados do ChatGPT
+            Trilhas atribuídas
           </span>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-terracotta)]">
-            {chatGptCount}
+            {totalAssignedTracks}
           </p>
         </div>
       </div>
 
       {/* Search & Filter */}
-      {students.length > 0 && (
-        <div className="mt-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="relative w-full max-w-sm">
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
-              aria-hidden="true"
-            />
-            <input
-              id="students-search-input"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por nome, objetivo ou nota..."
-              className="w-full rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-2.5 pl-10 pr-4 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
-            />
-          </div>
+      <div className="mt-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="relative w-full max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
+            aria-hidden="true"
+          />
+          <input
+            id="students-search-input"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar por nome, código ou trilha..."
+            className="w-full rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-2.5 pl-10 pr-4 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+          />
+        </div>
 
-          <div
-            className="flex flex-wrap items-center gap-1.5"
-            role="tablist"
-            aria-label="Filtrar alunos por nível"
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="tablist"
+          aria-label="Filtrar alunos por nível"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={levelFilter === 'ALL'}
+            onClick={() => setLevelFilter('ALL')}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              levelFilter === 'ALL'
+                ? 'bg-[var(--color-ink)] text-white'
+                : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+            }`}
           >
+            Todos
+          </button>
+          {LEVELS.map((lvl) => (
             <button
+              key={lvl}
               type="button"
               role="tab"
-              aria-selected={levelFilter === 'ALL'}
-              onClick={() => setLevelFilter('ALL')}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                levelFilter === 'ALL'
+              aria-selected={levelFilter === lvl}
+              onClick={() => setLevelFilter(lvl)}
+              className={`rounded-full px-3.5 py-1.5 font-[var(--font-mono)] text-xs font-semibold transition-colors ${
+                levelFilter === lvl
                   ? 'bg-[var(--color-ink)] text-white'
                   : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
               }`}
             >
-              Todos
+              {lvl}
             </button>
-            {LEVELS.map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                role="tab"
-                aria-selected={levelFilter === lvl}
-                onClick={() => setLevelFilter(lvl)}
-                className={`rounded-full px-3.5 py-1.5 font-[var(--font-mono)] text-xs font-semibold transition-colors ${
-                  levelFilter === lvl
-                    ? 'bg-[var(--color-ink)] text-white'
-                    : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-                }`}
-              >
-                {lvl}
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
-      )}
+      </div>
 
-      {/* Empty State or Students Grid */}
-      {students.length === 0 ? (
-        <div className="editorial-card mt-8 rounded-3xl p-10 text-center">
-          <Users className="mx-auto h-10 w-10 text-[var(--color-terracotta)]" aria-hidden="true" />
-          <h2 className="mt-4 text-2xl font-semibold text-[var(--color-ink)]">
-            Sua lista de alunos está pronta para começar
-          </h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--color-slate-muted)]">
-            Para proteger a privacidade dos seus alunos no GitHub público, nenhum dado real fica no
-            código. Importe sua lista direto do ChatGPT em segundos ou carregue 3 perfis fictícios
-            para testar o painel.
-          </p>
-
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <button
-              id="empty-import-chatgpt"
-              type="button"
-              onClick={() => setShowImportPanel(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--color-terracotta-dark)]"
+      {/* Students Grid */}
+      <div className="mt-6 grid gap-5 md:grid-cols-2">
+        {filteredStudents.map((student) => {
+          const statusMeta = STATUS_LABELS[student.status]
+          const assignedTracks = CATALOG_TRACKS.filter((t) =>
+            student.assignedTrackIds.includes(t.id),
+          )
+          return (
+            <article
+              key={student.id}
+              className="editorial-card flex flex-col justify-between rounded-2xl p-6"
             >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Importar do ChatGPT
-            </button>
-            <button
-              id="empty-load-demo"
-              type="button"
-              onClick={onLoadDemoStudents}
-              className="rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-6 py-3 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
-            >
-              Carregar 3 exemplos fictícios
-            </button>
-          </div>
-        </div>
-      ) : filteredStudents.length === 0 ? (
-        <div className="editorial-card mt-8 rounded-2xl p-8 text-center text-sm text-[var(--color-slate-muted)]">
-          Nenhum aluno corresponde ao filtro atual.
-        </div>
-      ) : (
-        <div className="mt-6 grid gap-5 md:grid-cols-2">
-          {filteredStudents.map((student) => {
-            const statusMeta = STATUS_LABELS[student.status]
-            return (
-              <article
-                key={student.id}
-                className="editorial-card flex flex-col justify-between rounded-2xl p-6"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-1 font-[var(--font-mono)] text-xs font-semibold text-white">
-                        {student.level}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.className}`}
-                      >
-                        {statusMeta.label}
-                      </span>
-                      {student.source === 'chatgpt' && (
-                        <span className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
-                          ChatGPT
-                        </span>
-                      )}
-                    </div>
-
-                    <span className="font-[var(--font-mono)] text-xs text-[var(--color-slate-muted)]">
-                      {student.nextClass}
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-1 font-[var(--font-mono)] text-xs font-semibold text-white">
+                      {student.level}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.className}`}
+                    >
+                      {statusMeta.label}
                     </span>
                   </div>
 
-                  <h3 className="mt-4 text-xl font-semibold text-[var(--color-ink)]">
-                    {student.name}
-                  </h3>
-                  <p className="mt-1 text-sm font-medium text-[var(--color-terracotta)]">
-                    {student.goal}
-                  </p>
-
-                  {student.notes && (
-                    <p className="mt-3 rounded-xl bg-[var(--color-ivory)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-slate-muted)]">
-                      {student.notes}
-                    </p>
-                  )}
+                  <span className="font-[var(--font-mono)] text-xs text-[var(--color-slate-muted)]">
+                    {student.nextClass}
+                  </span>
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] pt-4">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onScheduleForStudent({
-                        studentName: student.name,
-                        level: student.level,
-                        goal: student.goal,
-                        preferredSchedule: student.nextClass,
-                        notes: student.notes,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a]"
-                  >
-                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                    Agendar aula
-                  </button>
+                <h3 className="mt-4 text-xl font-semibold text-[var(--color-ink)]">
+                  {student.name}
+                </h3>
+                <p className="mt-1 text-sm font-medium text-[var(--color-terracotta)]">
+                  {student.goal}
+                </p>
+
+                {/* Individual Access Code Box */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-3.5 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <KeyRound
+                      className="h-3.5 w-3.5 text-[var(--color-forest)]"
+                      aria-hidden="true"
+                    />
+                    <span className="text-[11px] font-medium text-[var(--color-slate-muted)]">
+                      Código:
+                    </span>
+                    <code className="font-[var(--font-mono)] text-xs font-semibold text-[var(--color-ink)]">
+                      {student.accessCode}
+                    </code>
+                  </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => handleOpenEditForm(student)}
-                      aria-label={`Editar ${student.name}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-hairline-strong)] hover:text-[var(--color-ink)]"
+                      onClick={() => handleCopyInvite(student)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs hover:bg-[var(--color-ivory-deep)]"
                     >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      Editar
+                      {copiedInviteId === student.id ? (
+                        <>
+                          <Check
+                            className="h-3 w-3 text-[var(--color-forest)]"
+                            aria-hidden="true"
+                          />
+                          Convite copiado
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="h-3 w-3" aria-hidden="true" />
+                          Copiar convite
+                        </>
+                      )}
                     </button>
                     <button
                       type="button"
-                      onClick={() => onRemoveStudent(student.id)}
-                      aria-label={`Remover ${student.name}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-terracotta)] hover:text-[var(--color-terracotta)]"
+                      onClick={() => onRegenerateAccessCode(student.id)}
+                      title="Gerar novo código de acesso"
+                      aria-label={`Gerar novo código para ${student.name}`}
+                      className="rounded-full p-1 text-[var(--color-slate-muted)] hover:bg-[var(--color-chalk)] hover:text-[var(--color-ink)]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
-              </article>
-            )
-          })}
-        </div>
-      )}
+
+                {/* Assigned Tracks Badges */}
+                {assignedTracks.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {assignedTracks.map((track) => (
+                      <span
+                        key={track.id}
+                        className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]"
+                      >
+                        {track.codePrefix} · {track.lessonCount} aulas
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {student.notes && (
+                  <p className="mt-3 text-xs leading-relaxed text-[var(--color-slate-muted)]">
+                    {student.notes}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] pt-4">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onScheduleForStudent({
+                      studentName: student.name,
+                      level: student.level,
+                      goal: student.goal,
+                      preferredSchedule: student.nextClass,
+                      notes: student.notes,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a]"
+                >
+                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  Agendar aula
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditForm(student)}
+                    aria-label={`Editar ${student.name}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-hairline-strong)] hover:text-[var(--color-ink)]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveStudent(student.id)}
+                    aria-label={`Remover ${student.name}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:border-[var(--color-terracotta)] hover:text-[var(--color-terracotta)]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </article>
+          )
+        })}
+      </div>
     </section>
   )
 }

@@ -23,6 +23,8 @@ import { speakEnglish } from '../utils/speech'
 
 interface CatalogBrowserProps {
   initialLineFilter?: 'ALL' | TeachingLineId
+  allowedTrackIds?: string[]
+  studentDisplayName?: string
   completedCatalogLessonIds: string[]
   onToggleCatalogLessonComplete: (lessonId: string) => void
   onScheduleLesson: (draft: Partial<BookingDraft>) => void
@@ -262,25 +264,41 @@ function CatalogLessonDetail({
 
 export function CatalogBrowser({
   initialLineFilter = 'ALL',
+  allowedTrackIds,
+  studentDisplayName,
   completedCatalogLessonIds,
   onToggleCatalogLessonComplete,
   onScheduleLesson,
 }: CatalogBrowserProps) {
+  const isStudentScoped = Boolean(allowedTrackIds && allowedTrackIds.length > 0)
+
+  const scopedTracks = useMemo(() => {
+    if (!allowedTrackIds || allowedTrackIds.length === 0) return CATALOG_TRACKS
+    return CATALOG_TRACKS.filter((track) => allowedTrackIds.includes(track.id))
+  }, [allowedTrackIds])
+
+  const scopedLessons = useMemo(() => {
+    if (!allowedTrackIds || allowedTrackIds.length === 0) return CATALOG_LESSONS
+    return CATALOG_LESSONS.filter((lesson) => allowedTrackIds.includes(lesson.trackId))
+  }, [allowedTrackIds])
+
   const [lineFilter, setLineFilter] = useState<'ALL' | TeachingLineId>(initialLineFilter)
-  const [trackFilter, setTrackFilter] = useState<string>('ALL')
+  const [trackFilter, setTrackFilter] = useState<string>(
+    allowedTrackIds && allowedTrackIds.length === 1 ? allowedTrackIds[0] : 'ALL',
+  )
   const [levelFilter, setLevelFilter] = useState<'ALL' | StudentCefrLevel>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null)
 
   const availableTracks = useMemo(() => {
-    if (lineFilter === 'ALL') return CATALOG_TRACKS
-    return CATALOG_TRACKS.filter((track) => track.lineId === lineFilter)
-  }, [lineFilter])
+    if (lineFilter === 'ALL') return scopedTracks
+    return scopedTracks.filter((track) => track.lineId === lineFilter)
+  }, [lineFilter, scopedTracks])
 
   const filteredLessons = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    return CATALOG_LESSONS.filter((lesson) => {
+    return scopedLessons.filter((lesson) => {
       if (lineFilter !== 'ALL' && lesson.lineId !== lineFilter) return false
       if (trackFilter !== 'ALL' && lesson.trackId !== trackFilter) return false
       if (levelFilter !== 'ALL' && lesson.level !== levelFilter) return false
@@ -291,15 +309,15 @@ export function CatalogBrowser({
       }
       return true
     })
-  }, [lineFilter, trackFilter, levelFilter, searchQuery])
+  }, [scopedLessons, lineFilter, trackFilter, levelFilter, searchQuery])
 
   const selectedLesson = useMemo(
-    () => CATALOG_LESSONS.find((lesson) => lesson.id === selectedLessonId) ?? null,
-    [selectedLessonId],
+    () => scopedLessons.find((lesson) => lesson.id === selectedLessonId) ?? null,
+    [scopedLessons, selectedLessonId],
   )
 
   if (selectedLesson) {
-    const trackLessons = CATALOG_LESSONS.filter((item) => item.trackId === selectedLesson.trackId)
+    const trackLessons = scopedLessons.filter((item) => item.trackId === selectedLesson.trackId)
     const idx = trackLessons.findIndex((item) => item.id === selectedLesson.id)
     const nextInTrack = idx >= 0 && idx + 1 < trackLessons.length ? trackLessons[idx + 1] : null
 
@@ -321,12 +339,10 @@ export function CatalogBrowser({
   }
 
   const activeTrackMeta =
-    trackFilter !== 'ALL'
-      ? (CATALOG_TRACKS.find((track) => track.id === trackFilter) ?? null)
-      : null
+    trackFilter !== 'ALL' ? (scopedTracks.find((track) => track.id === trackFilter) ?? null) : null
 
   const activeTrackCompletedCount = activeTrackMeta
-    ? CATALOG_LESSONS.filter(
+    ? scopedLessons.filter(
         (lesson) =>
           lesson.trackId === activeTrackMeta.id && completedCatalogLessonIds.includes(lesson.id),
       ).length
@@ -336,60 +352,76 @@ export function CatalogBrowser({
 
   return (
     <div className="space-y-6">
-      {/* 6 Teaching Lines Selector */}
-      <div>
-        <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-slate-muted)]">
-          Linhas de ensino · Biblioteca Central ({CATALOG_LESSONS.length} aulas em{' '}
-          {CATALOG_TRACKS.length} trilhas)
-        </p>
-
-        <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Linhas de ensino">
-          <button
-            id="catalog-line-all"
-            type="button"
-            role="tab"
-            aria-selected={lineFilter === 'ALL'}
-            onClick={() => {
-              setLineFilter('ALL')
-              setTrackFilter('ALL')
-              setVisibleCount(PAGE_SIZE)
-            }}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-              lineFilter === 'ALL'
-                ? 'bg-[var(--color-ink)] text-white'
-                : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            Todas ({CATALOG_LESSONS.length})
-          </button>
-
-          {TEACHING_LINES.map((line) => {
-            const count = CATALOG_LESSONS.filter((l) => l.lineId === line.id).length
-            const isActive = lineFilter === line.id
-            return (
-              <button
-                key={line.id}
-                id={`catalog-line-${line.id}`}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => {
-                  setLineFilter(line.id)
-                  setTrackFilter('ALL')
-                  setVisibleCount(PAGE_SIZE)
-                }}
-                className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                  isActive
-                    ? 'bg-[var(--color-ink)] text-white'
-                    : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-                }`}
-              >
-                {line.name.replace('Kicko ', '')} ({count})
-              </button>
-            )
-          })}
+      {isStudentScoped ? (
+        <div className="rounded-2xl border border-[var(--color-forest)]/25 bg-[var(--color-forest-soft)]/70 px-5 py-4">
+          <p className="font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-forest)]">
+            Acesso individual · {studentDisplayName}
+          </p>
+          <p className="mt-1 text-sm text-[var(--color-ink)]">
+            Você está vendo apenas as suas{' '}
+            <strong>
+              {scopedLessons.length} aulas personalizadas ({scopedTracks.length}{' '}
+              {scopedTracks.length === 1 ? 'trilha' : 'trilhas'})
+            </strong>{' '}
+            liberadas pelo Professor Kicko.
+          </p>
         </div>
-      </div>
+      ) : (
+        /* 6 Teaching Lines Selector */
+        <div>
+          <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-slate-muted)]">
+            Linhas de ensino · Biblioteca Central ({scopedLessons.length} aulas em{' '}
+            {scopedTracks.length} trilhas)
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Linhas de ensino">
+            <button
+              id="catalog-line-all"
+              type="button"
+              role="tab"
+              aria-selected={lineFilter === 'ALL'}
+              onClick={() => {
+                setLineFilter('ALL')
+                setTrackFilter('ALL')
+                setVisibleCount(PAGE_SIZE)
+              }}
+              className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                lineFilter === 'ALL'
+                  ? 'bg-[var(--color-ink)] text-white'
+                  : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              Todas ({scopedLessons.length})
+            </button>
+
+            {TEACHING_LINES.map((line) => {
+              const count = scopedLessons.filter((l) => l.lineId === line.id).length
+              const isActive = lineFilter === line.id
+              return (
+                <button
+                  key={line.id}
+                  id={`catalog-line-${line.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    setLineFilter(line.id)
+                    setTrackFilter('ALL')
+                    setVisibleCount(PAGE_SIZE)
+                  }}
+                  className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-[var(--color-ink)] text-white'
+                      : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                  }`}
+                >
+                  {line.name.replace('Kicko ', '')} ({count})
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Search + Track Select + CEFR Pills */}
       <div className="editorial-card rounded-2xl p-4 sm:p-5">

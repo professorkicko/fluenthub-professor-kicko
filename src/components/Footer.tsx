@@ -1,12 +1,14 @@
 import { Calendar, ExternalLink, GraduationCap } from 'lucide-react'
-import type { NavigationTab } from '../types/learning'
+import type { AuthSession, NavigationTab } from '../types/learning'
 
 interface FooterProps {
+  session: AuthSession | null
   onNavigate: (tab: NavigationTab) => void
   onOpenBooking: () => void
+  onOpenLogin: (role?: 'student' | 'teacher') => void
 }
 
-export function Footer({ onNavigate, onOpenBooking }: FooterProps) {
+export function Footer({ session, onNavigate, onOpenBooking, onOpenLogin }: FooterProps) {
   return (
     <footer className="border-t border-[var(--color-hairline)] bg-[var(--color-ink)] text-[#cfd6e3]">
       <div className="mx-auto flex max-w-6xl flex-col justify-between gap-8 px-5 py-12 sm:px-8 md:flex-row md:items-center">
@@ -19,7 +21,7 @@ export function Footer({ onNavigate, onOpenBooking }: FooterProps) {
           </div>
           <p className="max-w-md text-sm text-[#a6b1c4]">
             Plataforma de inglês com foco em clareza, pronúncia natural e revisão consistente — do
-            A2 ao B2.
+            A1 ao C1.
           </p>
         </div>
 
@@ -29,7 +31,7 @@ export function Footer({ onNavigate, onOpenBooking }: FooterProps) {
             onClick={() => onNavigate('aulas')}
             className="transition-colors hover:text-white"
           >
-            Trilhas &amp; Aulas
+            {session?.role === 'student' ? 'Minhas Aulas' : 'Trilhas & Aulas'}
           </button>
           <button
             type="button"
@@ -38,13 +40,23 @@ export function Footer({ onNavigate, onOpenBooking }: FooterProps) {
           >
             Prática
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('alunos')}
-            className="transition-colors hover:text-white"
-          >
-            Alunos &amp; Turmas
-          </button>
+          {session?.role === 'teacher' ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('alunos')}
+              className="transition-colors hover:text-white"
+            >
+              Alunos &amp; Turmas
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenLogin('teacher')}
+              className="transition-colors hover:text-white"
+            >
+              Área do Professor
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onNavigate('progresso')}

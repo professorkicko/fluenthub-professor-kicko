@@ -1,4 +1,12 @@
-import { ArrowRight, Calendar, CheckCircle2, Clock, Headphones, Sparkles } from 'lucide-react'
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Headphones,
+  LogIn,
+  Sparkles,
+} from 'lucide-react'
 import heroStudioImg from '../assets/hero-studio.jpg'
 import {
   CATALOG_LESSONS,
@@ -7,15 +15,17 @@ import {
   type TeachingLineId,
 } from '../data/catalog'
 import { LESSONS } from '../data/curriculum'
-import type { NavigationTab } from '../types/learning'
+import type { AuthSession, NavigationTab } from '../types/learning'
 
 interface LandingViewProps {
+  session: AuthSession | null
   completedLessonIds: string[]
   onNavigate: (tab: NavigationTab) => void
   onOpenLesson: (lessonId: string) => void
   onOpenCatalog: (lineId?: 'ALL' | TeachingLineId) => void
   onStartQuiz: () => void
   onOpenBooking: () => void
+  onOpenLogin: (role?: 'student' | 'teacher') => void
 }
 
 const METHODOLOGY_STEPS = [
@@ -40,17 +50,52 @@ const METHODOLOGY_STEPS = [
 ]
 
 export function LandingView({
+  session,
   completedLessonIds,
   onNavigate,
   onOpenLesson,
   onOpenCatalog,
   onStartQuiz,
   onOpenBooking,
+  onOpenLogin,
 }: LandingViewProps) {
   const featuredLessons = LESSONS.slice(0, 3)
 
+  const studentLessonCount =
+    session?.role === 'student' && session.assignedTrackIds
+      ? CATALOG_LESSONS.filter((l) => session.assignedTrackIds!.includes(l.trackId)).length
+      : 0
+
   return (
     <div className="space-y-20 pb-20">
+      {/* Logged-in Student Welcome Banner */}
+      {session?.role === 'student' && (
+        <section className="mx-auto max-w-6xl px-5 pt-8 sm:px-8">
+          <div className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-[var(--color-forest)]/25 bg-[var(--color-forest-soft)]/75 p-6 sm:flex-row sm:items-center sm:p-7">
+            <div>
+              <p className="font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-forest)]">
+                Portal Individual do Aluno · Código {session.accessCode}
+              </p>
+              <h2 className="mt-1.5 text-2xl font-semibold text-[var(--color-ink)]">
+                Olá, {session.displayName}! Suas {studentLessonCount} aulas estão prontas.
+              </h2>
+              <p className="mt-1 text-sm text-[var(--color-slate-muted)]">
+                Seu progresso, XP e revisões ficam salvos separadamente no seu perfil individual.
+              </p>
+            </div>
+            <button
+              id="student-banner-open-lessons"
+              type="button"
+              onClick={() => onOpenCatalog('ALL')}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--color-forest)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#144a3a]"
+            >
+              Abrir minhas aulas
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Editorial Hero */}
       <section className="mx-auto max-w-6xl px-5 pt-10 sm:px-8 sm:pt-14">
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
@@ -99,6 +144,29 @@ export function LandingView({
                 Testar meu nível agora
               </button>
             </div>
+
+            {!session && (
+              <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--color-slate-muted)]">
+                <button
+                  id="hero-login-student"
+                  type="button"
+                  onClick={() => onOpenLogin('student')}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[var(--color-ink)] underline decoration-[var(--color-forest)] underline-offset-4 hover:text-[var(--color-forest)]"
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  Já é aluno? Entrar com seu código
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  id="hero-login-teacher"
+                  type="button"
+                  onClick={() => onOpenLogin('teacher')}
+                  className="font-medium hover:text-[var(--color-terracotta)] hover:underline"
+                >
+                  Acesso do Professor
+                </button>
+              </div>
+            )}
 
             <dl className="grid grid-cols-3 gap-6 border-t border-[var(--color-hairline)] pt-6">
               <div>

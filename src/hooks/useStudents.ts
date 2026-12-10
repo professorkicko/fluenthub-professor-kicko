@@ -1,39 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DEFAULT_STUDENTS } from '../data/defaultStudents'
+import { generateAccessCode, normalizeAccessCode } from '../services/authService'
 import type { BookingConfig, StudentRecord } from '../types/learning'
 import type { ParsedStudentInput } from '../utils/chatgptImport'
 
 export const STUDENTS_STORAGE_KEY = 'fluenthub_professor_kicko_students_v1'
 export const BOOKING_STORAGE_KEY = 'fluenthub_professor_kicko_booking_v1'
-
-export const DEMO_STUDENTS: ParsedStudentInput[] = [
-  {
-    name: 'Aluno Exemplo · Marina',
-    level: 'B1',
-    goal: 'Conversação e viagem',
-    nextClass: 'Terça · 19h00',
-    notes: 'Revisar falsos cognatos e praticar diálogos de aeroporto em 0.75x.',
-    status: 'ativo',
-    source: 'chatgpt',
-  },
-  {
-    name: 'Aluno Exemplo · Lucas',
-    level: 'B2',
-    goal: 'Entrevistas internacionais',
-    nextClass: 'Quinta · 20h00',
-    notes: 'Treinar respostas no método STAR com foco em métricas de resultado.',
-    status: 'ativo',
-    source: 'chatgpt',
-  },
-  {
-    name: 'Aluno Exemplo · Sofia',
-    level: 'A2',
-    goal: 'Base sólida do dia a dia',
-    nextClass: 'Sábado · 10h00',
-    notes: 'Aula experimental — foco em destravar blocos naturais de rotina.',
-    status: 'trial',
-    source: 'manual',
-  },
-]
 
 function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -42,15 +14,38 @@ function createId(): string {
   return `stu-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+function hydrateStudent(raw: Partial<StudentRecord>): StudentRecord {
+  const name = raw.name?.trim() || 'Aluno'
+  return {
+    id: raw.id || createId(),
+    name,
+    level: raw.level || 'B1',
+    goal: raw.goal || 'Conversação geral',
+    nextClass: raw.nextClass || 'A combinar',
+    notes: raw.notes || '',
+    status: raw.status || 'ativo',
+    source: raw.source || 'manual',
+    accessCode: raw.accessCode ? normalizeAccessCode(raw.accessCode) : generateAccessCode(name),
+    assignedTrackIds:
+      Array.isArray(raw.assignedTrackIds) && raw.assignedTrackIds.length > 0
+        ? raw.assignedTrackIds
+        : ['gravado-basico'],
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+  }
+}
+
 function loadStudents(): StudentRecord[] {
-  if (typeof window === 'undefined') return []
+  if (typeof window === 'undefined') return DEFAULT_STUDENTS
   try {
     const raw = window.localStorage.getItem(STUDENTS_STORAGE_KEY)
-    if (!raw) return []
+    if (!raw) return DEFAULT_STUDENTS
     const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? (parsed as StudentRecord[]) : []
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return DEFAULT_STUDENTS
+    }
+    return parsed.map((item) => hydrateStudent(item as Partial<StudentRecord>))
   } catch {
-    return []
+    return DEFAULT_STUDENTS
   }
 }
 
@@ -94,6 +89,13 @@ export function useStudents() {
     const record: StudentRecord = {
       ...input,
       id: createId(),
+      accessCode: input.accessCode?.trim()
+        ? normalizeAccessCode(input.accessCode)
+        : generateAccessCode(input.name),
+      assignedTrackIds:
+        input.assignedTrackIds && input.assignedTrackIds.length > 0
+          ? input.assignedTrackIds
+          : ['gravado-basico'],
       updatedAt: now,
     }
     setStudents((prev) => [record, ...prev])
@@ -103,14 +105,37 @@ export function useStudents() {
   const updateStudent = useCallback((id: string, patch: Partial<ParsedStudentInput>) => {
     const now = new Date().toISOString()
     setStudents((prev) =>
-      prev.map((student) =>
-        student.id === id ? { ...student, ...patch, updatedAt: now } : student,
-      ),
+      prev.map((student) => {
+        if (student.id !== id) return student
+        return {
+          ...student,
+          ...patch,
+          accessCode: patch.accessCode?.trim()
+            ? normalizeAccessCode(patch.accessCode)
+            : student.accessCode,
+          assignedTrackIds:
+            patch.assignedTrackIds && patch.assignedTrackIds.length > 0
+              ? patch.assignedTrackIds
+              : student.assignedTrackIds,
+          updatedAt: now,
+        }
+      }),
     )
   }, [])
 
   const removeStudent = useCallback((id: string) => {
     setStudents((prev) => prev.filter((student) => student.id !== id))
+  }, [])
+
+  const regenerateAccessCode = useCallback((id: string) => {
+    const now = new Date().toISOString()
+    setStudents((prev) =>
+      prev.map((student) =>
+        student.id === id
+          ? { ...student, accessCode: generateAccessCode(student.name), updatedAt: now }
+          : student,
+      ),
+    )
   }, [])
 
   const importStudents = useCallback(
@@ -134,6 +159,13 @@ export function useStudents() {
             next[existingIdx] = {
               ...next[existingIdx],
               ...item,
+              accessCode: item.accessCode?.trim()
+                ? normalizeAccessCode(item.accessCode)
+                : next[existingIdx].accessCode,
+              assignedTrackIds:
+                item.assignedTrackIds && item.assignedTrackIds.length > 0
+                  ? item.assignedTrackIds
+                  : next[existingIdx].assignedTrackIds,
               updatedAt: now,
             }
             updated += 1
@@ -141,6 +173,13 @@ export function useStudents() {
             next.unshift({
               ...item,
               id: createId(),
+              accessCode: item.accessCode?.trim()
+                ? normalizeAccessCode(item.accessCode)
+                : generateAccessCode(item.name),
+              assignedTrackIds:
+                item.assignedTrackIds && item.assignedTrackIds.length > 0
+                  ? item.assignedTrackIds
+                  : ['gravado-basico'],
               updatedAt: now,
             })
             added += 1
@@ -155,22 +194,18 @@ export function useStudents() {
     [],
   )
 
-  const loadDemoStudents = useCallback(() => {
-    return importStudents(DEMO_STUDENTS)
+  const restorePresetStudents = useCallback(() => {
+    return importStudents(DEFAULT_STUDENTS)
   }, [importStudents])
-
-  const clearAllStudents = useCallback(() => {
-    setStudents([])
-  }, [])
 
   return {
     students,
     addStudent,
     updateStudent,
     removeStudent,
+    regenerateAccessCode,
     importStudents,
-    loadDemoStudents,
-    clearAllStudents,
+    restorePresetStudents,
   }
 }
 

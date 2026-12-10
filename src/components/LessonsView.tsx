@@ -23,6 +23,8 @@ interface LessonsViewProps {
   selectedLessonId: string | null
   initialMode?: LessonsSectionMode
   initialLineFilter?: 'ALL' | TeachingLineId
+  allowedTrackIds?: string[]
+  studentDisplayName?: string
   completedLessonIds: string[]
   completedCatalogLessonIds: string[]
   onSelectLesson: (lessonId: string | null) => void
@@ -328,6 +330,8 @@ export function LessonsView({
   selectedLessonId,
   initialMode = 'studio',
   initialLineFilter = 'ALL',
+  allowedTrackIds,
+  studentDisplayName,
   completedLessonIds,
   completedCatalogLessonIds,
   onSelectLesson,
@@ -337,6 +341,12 @@ export function LessonsView({
 }: LessonsViewProps) {
   const [sectionMode, setSectionMode] = useState<LessonsSectionMode>(initialMode)
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL')
+
+  const isStudentScoped = Boolean(allowedTrackIds && allowedTrackIds.length > 0)
+  const scopedCatalogCount = useMemo(() => {
+    if (!allowedTrackIds || allowedTrackIds.length === 0) return CATALOG_LESSONS.length
+    return CATALOG_LESSONS.filter((lesson) => allowedTrackIds.includes(lesson.trackId)).length
+  }, [allowedTrackIds])
 
   const activeLesson = useMemo(
     () => LESSONS.find((lesson) => lesson.id === selectedLessonId) ?? null,
@@ -373,14 +383,17 @@ export function LessonsView({
       <div className="flex flex-col justify-between gap-6 border-b border-[var(--color-hairline)] pb-8 lg:flex-row lg:items-end">
         <div className="max-w-2xl">
           <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.16em] text-[var(--color-terracotta)]">
-            Currículo estruturado · Professor Kicko
+            {isStudentScoped
+              ? `Portal do Aluno · ${studentDisplayName}`
+              : 'Currículo estruturado · Professor Kicko'}
           </p>
           <h1 className="mt-2 text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">
-            Trilhas &amp; Aulas Interativas
+            {isStudentScoped ? 'Minhas Aulas & Trilhas' : 'Trilhas & Aulas Interativas'}
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)] sm:text-base">
-            Estude nas aulas guiadas com IPA e checkpoint ou navegue pela biblioteca pedagógica
-            completa com todas as {CATALOG_LESSONS.length} aulas planejadas do A1 ao C1.
+            {isStudentScoped
+              ? `Acesse sua trilha exclusiva (${scopedCatalogCount} aulas planejadas pelo Professor Kicko) e pratique também no estúdio guiado com IPA.`
+              : `Estude nas aulas guiadas com IPA e checkpoint ou navegue pela biblioteca pedagógica completa com todas as ${CATALOG_LESSONS.length} aulas planejadas do A1 ao C1.`}
           </p>
         </div>
 
@@ -417,7 +430,9 @@ export function LessonsView({
             }`}
           >
             <BookMarked className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Acervo Completo ({CATALOG_LESSONS.length})
+            {isStudentScoped
+              ? `Minhas Aulas (${scopedCatalogCount})`
+              : `Acervo Completo (${CATALOG_LESSONS.length})`}
           </button>
         </div>
       </div>
@@ -426,6 +441,8 @@ export function LessonsView({
         <div className="mt-8">
           <CatalogBrowser
             initialLineFilter={initialLineFilter}
+            allowedTrackIds={allowedTrackIds}
+            studentDisplayName={studentDisplayName}
             completedCatalogLessonIds={completedCatalogLessonIds}
             onToggleCatalogLessonComplete={onToggleCatalogLessonComplete}
             onScheduleLesson={onScheduleLesson}

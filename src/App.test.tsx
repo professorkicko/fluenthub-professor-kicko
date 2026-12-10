@@ -2,12 +2,14 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { STORAGE_KEY } from './hooks/useStudentProgress'
+import { STORAGE_KEY, getProgressStorageKey } from './hooks/useStudentProgress'
 import { STUDENTS_STORAGE_KEY } from './hooks/useStudents'
+import { DEFAULT_TEACHER_PIN } from './services/authService'
 
 describe('FluentHub — Professor Kicko', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    window.history.replaceState({}, '', '/')
     window.scrollTo = vi.fn()
   })
 
@@ -101,13 +103,23 @@ describe('FluentHub — Professor Kicko', () => {
     expect(whatsappLink).toHaveAttribute('href', expect.stringContaining('Gabriel'))
   })
 
-  it('imports ChatGPT students privately in Alunos & Turmas and schedules a lesson for a student', async () => {
+  it('logs in as Teacher to access all 10 students, import from ChatGPT, and schedule for a student', async () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(screen.getAllByRole('button', { name: /Alunos & Turmas/i })[0])
-    expect(screen.getByRole('heading', { name: /Alunos & Turmas/i })).toBeInTheDocument()
+    // Visitors should not see Alunos & Turmas tab
+    expect(screen.queryByRole('button', { name: /Alunos & Turmas/i })).not.toBeInTheDocument()
 
+    // Open Teacher login
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    await user.type(screen.getByLabelText(/PIN \/ Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    expect(screen.getByRole('heading', { name: /Alunos & Turmas/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Amanda' })).toBeInTheDocument()
+    expect(screen.getByText('AMANDA-GAS')).toBeInTheDocument()
+
+    // Import an additional student from ChatGPT
     await user.click(screen.getAllByRole('button', { name: /Importar do ChatGPT/i })[0])
     const textarea = screen.getByPlaceholderText(/Cole aqui a resposta do ChatGPT/i)
     await user.type(
@@ -120,16 +132,54 @@ describe('FluentHub — Professor Kicko', () => {
     expect(studentHeading).toBeInTheDocument()
 
     const saved = JSON.parse(window.localStorage.getItem(STUDENTS_STORAGE_KEY) ?? '[]')
-    expect(saved).toHaveLength(1)
+    expect(saved).toHaveLength(11)
     expect(saved[0].name).toBe('Pedro')
+    expect(saved[0].accessCode).toMatch(/^PEDRO-/)
 
     // Click Agendar aula inside Pedro's student card to open prefilled BookingModal
     const studentCard = studentHeading.closest('article')
     expect(studentCard).not.toBeNull()
-    const cardScheduleButton = studentCard!.querySelector('button')
-    expect(cardScheduleButton).not.toBeNull()
+    const cardScheduleButton = Array.from(studentCard!.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('Agendar aula'),
+    )
+    expect(cardScheduleButton).toBeDefined()
     await user.click(cardScheduleButton!)
     expect(screen.getByLabelText(/Seu nome/i)).toHaveValue('Pedro')
+  })
+
+  it('logs in as an individual student (Amanda), isolates her tracks and XP, and hides teacher roster', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com seu código/i }))
+    await user.type(screen.getByLabelText(/Código de acesso do aluno/i), 'AMANDA-GAS')
+    await user.click(screen.getByRole('button', { name: /Acessar minhas aulas/i }))
+
+    // Lands directly in Amanda's personalized lessons portal
+    expect(screen.getByText(/Acesso individual · Amanda/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Alunos & Turmas/i })).not.toBeInTheDocument()
+
+    // Amanda sees her Gastronomy lessons, NOT other students' private tracks (e.g., Roadie English)
+    const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
+    await user.type(searchInput, 'HACCP')
+    expect(screen.getByText(/10B\. HACCP Vocabulary/i)).toBeInTheDocument()
+
+    await user.clear(searchInput)
+    await user.type(searchInput, 'Roadie')
+    expect(screen.getByText(/Nenhuma aula encontrada com esses filtros/i)).toBeInTheDocument()
+
+    // Completing a lesson stores XP in Amanda's isolated storage key
+    await user.clear(searchInput)
+    await user.type(searchInput, 'HACCP')
+    await user.click(screen.getByRole('button', { name: /Abrir ficha/i }))
+    await user.click(screen.getByRole('button', { name: /Marcar como concluída \(\+30 XP\)/i }))
+
+    const amandaStorage = JSON.parse(
+      window.localStorage.getItem(getProgressStorageKey('student-amanda')) ?? '{}',
+    )
+    const visitorStorage = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}')
+    expect(amandaStorage.totalXp).toBe(30)
+    expect(visitorStorage.totalXp).toBe(0)
   })
 
   it('browses, searches, completes, and schedules lessons from the 435-lesson catalog', async () => {

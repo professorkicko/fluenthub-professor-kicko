@@ -15,13 +15,18 @@ export const INITIAL_PROGRESS: StudentProgress = {
   studyDaysCompleted: [],
 }
 
-function loadProgress(): StudentProgress {
+export function getProgressStorageKey(profileId?: string | null): string {
+  if (!profileId) return STORAGE_KEY
+  return `${STORAGE_KEY}_${profileId}`
+}
+
+function loadProgress(storageKey: string): StudentProgress {
   if (typeof window === 'undefined') {
     return INITIAL_PROGRESS
   }
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const raw = window.localStorage.getItem(storageKey)
     if (!raw) {
       return INITIAL_PROGRESS
     }
@@ -76,16 +81,23 @@ export function getCefrReadiness(progress: StudentProgress): {
   }
 }
 
-export function useStudentProgress() {
-  const [progress, setProgress] = useState<StudentProgress>(() => loadProgress())
+export function useStudentProgress(profileId?: string | null) {
+  const storageKey = getProgressStorageKey(profileId)
+  const [progress, setProgress] = useState<StudentProgress>(() => loadProgress(storageKey))
+  const [loadedKey, setLoadedKey] = useState<string>(storageKey)
+
+  if (loadedKey !== storageKey) {
+    setLoadedKey(storageKey)
+    setProgress(loadProgress(storageKey))
+  }
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress))
+      window.localStorage.setItem(storageKey, JSON.stringify(progress))
     } catch {
       // Ignore storage quota or private mode errors gracefully
     }
-  }, [progress])
+  }, [storageKey, progress])
 
   const toggleLessonComplete = useCallback((lessonId: string) => {
     const lesson = LESSONS.find((item) => item.id === lessonId)

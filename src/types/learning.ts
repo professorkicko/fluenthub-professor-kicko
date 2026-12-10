@@ -4,6 +4,8 @@ export type StudentCefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1'
 
 export type StudentStatus = 'ativo' | 'trial' | 'pausa'
 
+export type UserRole = 'teacher' | 'student'
+
 export type NavigationTab = 'inicio' | 'aulas' | 'pratica' | 'alunos' | 'progresso'
 
 export interface ExpressionItem {
@@ -76,8 +78,20 @@ export interface StudentRecord {
   nextClass: string
   notes: string
   status: StudentStatus
-  source: 'chatgpt' | 'manual'
+  source: 'chatgpt' | 'manual' | 'preset'
+  accessCode: string
+  assignedTrackIds: string[]
   updatedAt: string
+}
+
+export interface AuthSession {
+  role: UserRole
+  userId: string
+  displayName: string
+  studentId?: string
+  accessCode?: string
+  assignedTrackIds?: string[]
+  provider: 'local' | 'supabase'
 }
 
 export interface BookingConfig {

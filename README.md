@@ -14,8 +14,12 @@ Plataforma web de ensino de inglês do **Professor Kicko**, organizada em trilha
 - **Centro de Prática**:
   - **Quiz comentado**: 8 questões com correção imediata, áudio da resposta e explicação detalhada.
   - **Flashcards (Active Recall)**: 10 cartões com pronúncia, exemplos reais e filtro para focar nos itens ainda não dominados.
+- **Login de Alunos e Professor (pronto para Supabase)**:
+  - **Acesso individual dos 10 alunos**: cada aluno entra com seu código exclusivo (ou link direto `?code=...`), acessa apenas sua(s) trilha(s) atribuída(s) e salva XP/progresso isolado por perfil.
+  - **Painel do Professor**: login dedicado (`professorkicko` + PIN configurável) que desbloqueia **Alunos & Turmas**, gerenciamento de códigos/convites, atribuição de trilhas, importador do ChatGPT e acesso às 435 aulas.
+  - **Pronto para nuvem**: inclui [`supabase/schema.sql`](supabase/schema.sql) com tabelas e políticas RLS para ativar autenticação em nuvem e sincronização entre dispositivos quando desejar.
 - **Agendamento integrado**: botão **Agendar aula** (no topo, hero, rodapé e nos cartões de alunos) que abre um modal para escolher objetivo, nível e horário e finaliza direto no WhatsApp ou link externo de agenda (Calendly/Cal.com/Google Agenda).
-- **Alunos & Turmas (Importar do ChatGPT)**: painel privado salvo apenas no navegador (`localStorage` + backup/restauração JSON) com prompt pronto para exportar sua lista de alunos do ChatGPT e importador automático de tabelas Markdown, listas, CSV ou JSON — sem expor dados pessoais no repositório público.
+- **Alunos & Turmas (Importar do ChatGPT)**: painel restrito ao professor salvo localmente (`localStorage` + backup/restauração JSON) com prompt pronto para exportar listas do ChatGPT e geração automática de códigos de acesso.
 - **Meu Progresso**: estimativa de prontidão CEFR, XP acumulado, aulas concluídas, flashcards dominados e controle de consistência semanal (7 dias) persistidos em `localStorage`.
 
 ## Stack
