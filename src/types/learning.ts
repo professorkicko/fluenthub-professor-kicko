@@ -6,7 +6,21 @@ export type StudentStatus = 'ativo' | 'trial' | 'pausa'
 
 export type UserRole = 'teacher' | 'student'
 
-export type NavigationTab = 'inicio' | 'aulas' | 'pratica' | 'alunos' | 'progresso'
+export type NavigationTab = 'inicio' | 'aulas' | 'pratica' | 'sala' | 'alunos' | 'progresso'
+
+export type ClassroomProvider = 'jitsi' | 'google-meet'
+
+export interface ClassroomGroup {
+  id: string
+  name: string
+  level: StudentCefrLevel
+  schedule: string
+  studentIds: string[]
+  trackId: string
+  roomSlug: string
+  provider: ClassroomProvider
+  customMeetingUrl: string
+}
 
 export interface ExpressionItem {
   id: string
@@ -82,6 +96,7 @@ export interface StudentRecord {
   status: StudentStatus
   source: 'chatgpt' | 'manual' | 'preset'
   assignedTrackIds: string[]
+  customMeetingUrl?: string
   updatedAt: string
 }
 

@@ -198,4 +198,46 @@ describe('FluentHub — Professor Kicko', () => {
     expect(amandaStorage.totalXp).toBe(30)
     expect(visitorStorage.totalXp).toBe(0)
   })
+
+  it('opens live video/audio classrooms by student or by group for Teacher and isolates Student rooms', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // Login as Professor Kicko
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    // Open Sala ao Vivo tab
+    await user.click(screen.getAllByRole('button', { name: /Sala ao Vivo/i })[0])
+    expect(screen.getByRole('heading', { name: /Salas de Aula Virtuais/i })).toBeInTheDocument()
+
+    // Open Amanda's 1-on-1 live video room
+    await user.click(screen.getAllByRole('button', { name: /Abrir Sala ao Vivo/i })[0])
+    const iframe = screen.getByTitle(/Sala de vídeo ao vivo — Sala Individual · Amanda/i)
+    expect(iframe).toHaveAttribute('allow', expect.stringContaining('camera'))
+    expect(iframe).toHaveAttribute('allow', expect.stringContaining('microphone'))
+    expect(iframe).toHaveAttribute(
+      'src',
+      expect.stringContaining('FluentHub-ProfKicko-Aluno-amanda'),
+    )
+
+    // Leave room, switch to Por Turma, and verify group rooms
+    await user.click(screen.getByRole('button', { name: /Sair da sala/i }))
+    await user.click(screen.getByRole('tab', { name: /Por Turma/i }))
+    expect(screen.getByText(/Turma Conversação · Real Life B1/i)).toBeInTheDocument()
+
+    // Logout and login as Amanda: she must see ONLY her own room and her enrolled group
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'gastro2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /Sala ao Vivo/i })[0])
+    expect(screen.getByText(/Aula Particular · Amanda/i)).toBeInTheDocument()
+    expect(screen.getByText(/Turma Gastronomia & Viagens/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Turma Base Sólida/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sala Individual · Andreza/i)).not.toBeInTheDocument()
+  })
 })

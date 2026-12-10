@@ -18,6 +18,10 @@ Plataforma web de ensino de inglês do **Professor Kicko**, organizada em trilha
   - **Acesso individual dos 10 alunos**: cada aluno entra com seu **login e senha individuais**, acessa **exclusivamente a própria trilha** (sem acesso às aulas de outros alunos nem ao acervo geral) e salva XP/progresso isolado por perfil.
   - **Acesso total exclusivo do Professor**: somente o login do Professor (`professorkicko` + senha configurável) libera o **Acervo Completo (435 aulas)** e o painel **Alunos & Turmas** para editar logins/senhas, copiar convites, atribuir trilhas e importar novos alunos do ChatGPT.
   - **Pronto para nuvem**: inclui [`supabase/schema.sql`](supabase/schema.sql) com tabelas e políticas RLS para ativar autenticação em nuvem no servidor e sincronização entre dispositivos.
+- **Sala de Aula Virtual ao Vivo (Vídeo & Áudio estilo Google Meet)**:
+  - Abertura de sala ao vivo **por aluno individual** ou **por turma**, com vídeo e áudio integrados via WebRTC (câmera, microfone, chat e compartilhamento de tela) ou link externo (Google Meet / Zoom).
+  - **Quadro da Aula ao Vivo** ao lado do vídeo com anotações salvas por sala e acesso rápido às aulas/áudio da trilha.
+  - Isolamento estrito: cada aluno acessa somente sua própria sala individual e as turmas em que está matriculado; o professor gerencia todas as salas e cria novas turmas.
 - **Agendamento integrado**: botão **Agendar aula** (no topo, hero, rodapé e nos cartões de alunos) que abre um modal para escolher objetivo, nível e horário e finaliza direto no WhatsApp ou link externo de agenda (Calendly/Cal.com/Google Agenda).
 - **Alunos & Turmas (Importar do ChatGPT)**: painel restrito ao professor salvo localmente (`localStorage` + backup/restauração JSON) com prompt pronto para exportar listas do ChatGPT e geração automática de códigos de acesso.
 - **Meu Progresso**: estimativa de prontidão CEFR, XP acumulado, aulas concluídas, flashcards dominados e controle de consistência semanal (7 dias) persistidos em `localStorage`.

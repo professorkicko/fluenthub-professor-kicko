@@ -41,6 +41,7 @@ export function Navbar({
     { id: 'inicio', label: 'Início' },
     { id: 'aulas', label: session?.role === 'student' ? 'Minhas Aulas' : 'Trilhas & Aulas' },
     { id: 'pratica', label: 'Prática' },
+    ...(session ? [{ id: 'sala' as const, label: 'Sala ao Vivo' }] : []),
     ...(session?.role === 'teacher' ? [{ id: 'alunos' as const, label: 'Alunos & Turmas' }] : []),
     { id: 'progresso', label: 'Progresso' },
   ]

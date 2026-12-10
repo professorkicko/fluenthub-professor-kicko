@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BookingModal } from './components/BookingModal'
+import { type ActiveClassroomTarget, ClassroomView } from './components/ClassroomView'
 import { Footer } from './components/Footer'
 import { LandingView } from './components/LandingView'
 import { LessonsView, type LessonsSectionMode } from './components/LessonsView'
@@ -9,14 +10,18 @@ import { PracticeView, type PracticeMode } from './components/PracticeView'
 import { ProgressView } from './components/ProgressView'
 import { StudentsView } from './components/StudentsView'
 import type { TeachingLineId } from './data/catalog'
+import { useClassrooms } from './hooks/useClassrooms'
 import { useStudentProgress } from './hooks/useStudentProgress'
 import { useBookingConfig, useStudents } from './hooks/useStudents'
 import { loadSession, saveSession } from './services/authService'
-import type { AuthSession, BookingDraft, NavigationTab } from './types/learning'
+import type { AuthSession, BookingDraft, NavigationTab, StudentRecord } from './types/learning'
+import { buildStudentRoomSlug, isValidHttpUrl } from './utils/classroom'
 
 export function App() {
   const { students, addStudent, updateStudent, removeStudent, regeneratePassword, importStudents } =
     useStudents()
+
+  const { groups, addGroup, removeGroup } = useClassrooms()
 
   const [session, setSession] = useState<AuthSession | null>(() => loadSession())
 
@@ -30,6 +35,10 @@ export function App() {
   const [catalogLineFilter, setCatalogLineFilter] = useState<'ALL' | TeachingLineId>('ALL')
   const [lessonsViewKey, setLessonsViewKey] = useState(0)
   const [practiceMode, setPracticeMode] = useState<PracticeMode>('quiz')
+
+  const [initialClassroomTarget, setInitialClassroomTarget] =
+    useState<ActiveClassroomTarget | null>(null)
+  const [classroomViewKey, setClassroomViewKey] = useState(0)
 
   const [bookingModalOpen, setBookingModalOpen] = useState(false)
   const [bookingDraft, setBookingDraft] = useState<Partial<BookingDraft> | undefined>(undefined)
@@ -77,6 +86,10 @@ export function App() {
       handleOpenLogin('teacher')
       return
     }
+    if (tab === 'sala' && !session) {
+      handleOpenLogin('student')
+      return
+    }
     setActiveTab(tab)
     if (tab !== 'aulas') {
       setSelectedLessonId(null)
@@ -84,6 +97,10 @@ export function App() {
       setLessonsMode(session?.role === 'student' ? 'catalog' : 'studio')
       setCatalogLineFilter('ALL')
       setLessonsViewKey((prev) => prev + 1)
+    }
+    if (tab === 'sala') {
+      setInitialClassroomTarget(null)
+      setClassroomViewKey((prev) => prev + 1)
     }
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -105,6 +122,25 @@ export function App() {
     setCatalogLineFilter(session.role === 'teacher' ? lineId : 'ALL')
     setLessonsViewKey((prev) => prev + 1)
     setActiveTab('aulas')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const handleOpenStudentLiveRoom = (student: StudentRecord) => {
+    const slug = buildStudentRoomSlug(student)
+    const hasCustom = isValidHttpUrl(student.customMeetingUrl)
+    setInitialClassroomTarget({
+      id: `room-student-${student.id}`,
+      kind: 'student',
+      title: `Sala Individual · ${student.name}`,
+      subtitle: `${student.level} · ${student.goal}`,
+      roomSlug: slug,
+      provider: hasCustom ? 'google-meet' : 'jitsi',
+      customMeetingUrl: student.customMeetingUrl ?? '',
+      trackIds: student.assignedTrackIds,
+      schedule: student.nextClass,
+    })
+    setClassroomViewKey((prev) => prev + 1)
+    setActiveTab('sala')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -147,9 +183,10 @@ export function App() {
 
   const handleLogout = () => {
     setSession(null)
-    if (activeTab === 'alunos') {
+    if (activeTab === 'alunos' || activeTab === 'sala') {
       setActiveTab('inicio')
     }
+    setInitialClassroomTarget(null)
     setLessonsMode('studio')
     setLessonsViewKey((prev) => prev + 1)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -211,6 +248,22 @@ export function App() {
           />
         )}
 
+        {activeTab === 'sala' && (
+          <ClassroomView
+            key={classroomViewKey}
+            session={session}
+            students={students}
+            groups={groups}
+            initialRoomTarget={initialClassroomTarget}
+            onRequireLogin={handleOpenLogin}
+            onAddGroup={addGroup}
+            onRemoveGroup={removeGroup}
+            onUpdateStudentMeetingUrl={(studentId, url) =>
+              updateStudent(studentId, { customMeetingUrl: url })
+            }
+          />
+        )}
+
         {activeTab === 'alunos' && (
           <StudentsView
             isTeacher={session?.role === 'teacher'}
@@ -222,6 +275,7 @@ export function App() {
             onRegeneratePassword={regeneratePassword}
             onImportStudents={importStudents}
             onScheduleForStudent={(draft) => handleOpenBooking(draft)}
+            onOpenLiveRoom={handleOpenStudentLiveRoom}
           />
         )}
 

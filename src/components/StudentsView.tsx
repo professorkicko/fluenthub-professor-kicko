@@ -16,6 +16,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Video,
   X,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
@@ -47,6 +48,7 @@ interface StudentsViewProps {
   onRegeneratePassword: (id: string) => void
   onImportStudents: (incoming: ParsedStudentInput[]) => { added: number; updated: number }
   onScheduleForStudent: (draft: Partial<BookingDraft>) => void
+  onOpenLiveRoom: (student: StudentRecord) => void
 }
 
 const LEVELS: StudentCefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1']
@@ -89,6 +91,7 @@ export function StudentsView({
   onRegeneratePassword,
   onImportStudents,
   onScheduleForStudent,
+  onOpenLiveRoom,
 }: StudentsViewProps) {
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState<'ALL' | StudentCefrLevel>('ALL')
@@ -956,23 +959,33 @@ export function StudentsView({
                 )}
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] pt-4">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onScheduleForStudent({
-                      studentName: student.name,
-                      level: student.level,
-                      goal: student.goal,
-                      preferredSchedule: student.nextClass,
-                      notes: student.notes,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a]"
-                >
-                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                  Agendar aula
-                </button>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-hairline)] pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenLiveRoom(student)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-terracotta)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
+                  >
+                    <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sala ao Vivo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onScheduleForStudent({
+                        studentName: student.name,
+                        level: student.level,
+                        goal: student.goal,
+                        preferredSchedule: student.nextClass,
+                        notes: student.notes,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a]"
+                  >
+                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                    Agendar aula
+                  </button>
+                </div>
 
                 <div className="flex items-center gap-1.5">
                   <button

@@ -85,15 +85,25 @@ export function LandingView({
                 Apenas você e o Professor Kicko têm acesso às suas aulas e ao seu progresso.
               </p>
             </div>
-            <button
-              id="student-banner-open-lessons"
-              type="button"
-              onClick={() => onOpenCatalog('ALL')}
-              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--color-forest)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#144a3a]"
-            >
-              Abrir minhas aulas
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                id="student-banner-open-live"
+                type="button"
+                onClick={() => onNavigate('sala')}
+                className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
+              >
+                Sala ao Vivo
+              </button>
+              <button
+                id="student-banner-open-lessons"
+                type="button"
+                onClick={() => onOpenCatalog('ALL')}
+                className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--color-forest)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#144a3a]"
+              >
+                Abrir minhas aulas
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </section>
       )}

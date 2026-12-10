@@ -40,6 +40,15 @@ export function Footer({ session, onNavigate, onOpenBooking, onOpenLogin }: Foot
           >
             Prática
           </button>
+          {session && (
+            <button
+              type="button"
+              onClick={() => onNavigate('sala')}
+              className="transition-colors hover:text-white"
+            >
+              Sala ao Vivo
+            </button>
+          )}
           {session?.role === 'teacher' ? (
             <button
               type="button"
