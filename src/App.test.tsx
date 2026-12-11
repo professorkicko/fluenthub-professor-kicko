@@ -455,4 +455,80 @@ describe('FluentHub — Professor Kicko', () => {
     )
     expect(santeroStorage.totalXp).toBe(30)
   })
+
+  it('lets a student type answers directly on a PDF, submit for review, and lets Professor Kicko correct and grade it in-site', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Santero logs in and opens his Aula 01 PDF in editable mode
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'santero')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'onroad2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(12\)/i }))
+    await user.click(screen.getAllByRole('button', { name: /Abrir aula completa/i })[0])
+    await user.click(screen.getAllByRole('button', { name: /Responder PDF/i })[0])
+
+    // Add an answer box directly on the PDF and write in the homework notebook
+    await user.click(screen.getByRole('button', { name: /Nova resposta/i }))
+    const answerInput = screen.getByLabelText(/Resposta do aluno no PDF/i)
+    await user.type(answerInput, 'I am a singer.')
+
+    const notebook = screen.getByLabelText(/Caderno de Respostas/i)
+    await user.type(notebook, 'My name is Santero. I am a singer.')
+
+    // Submit activity for teacher review
+    await user.click(screen.getByRole('button', { name: /Enviar para correção do Professor/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(/Atividade enviada para correção/i)
+
+    // Close modal and log out
+    await user.click(screen.getByRole('button', { name: /Fechar pré-visualização/i }))
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+
+    // 2) Professor Kicko logs in and opens Materiais -> Correções (1 pendente)
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Correções \(1 pendente\)/i }))
+    expect(screen.getAllByText(/Aguardando correção/i).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/1 resposta\(s\) digitada\(s\) no PDF/i)).toBeInTheDocument()
+
+    // Teacher opens Santero's filled PDF, marks answer correct, adds grade & feedback
+    await user.click(screen.getByRole('button', { name: /Corrigir agora/i }))
+    expect(screen.getAllByText('I am a singer.').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: /✓ Certo/i }))
+    await user.type(
+      screen.getByPlaceholderText(/Escrever correção específica/i),
+      'Perfeito! Ótima frase.',
+    )
+    await user.type(screen.getByLabelText(/Nota \/ Avaliação do Professor/i), '10/10')
+    await user.type(
+      screen.getByLabelText(/Feedback geral do Professor Kicko/i),
+      'Excelente trabalho na Aula 01, Santero!',
+    )
+    await user.click(screen.getByRole('button', { name: /Salvar e devolver correção/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(/Correção salva e liberada para Santero/i)
+
+    // Close modal and log out
+    await user.click(screen.getByRole('button', { name: /Fechar pré-visualização/i }))
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+
+    // 3) Santero logs back in and sees his graded PDF with score and teacher feedback
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'santero')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'onroad2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
+    expect(screen.getAllByText(/Corrigido · 10\/10/i).length).toBeGreaterThan(0)
+    await user.click(screen.getAllByRole('button', { name: /Ver correção/i })[0])
+    expect(screen.getByText(/Corrigido pelo Professor Kicko/i)).toBeInTheDocument()
+    expect(screen.getByText(/Avaliação: 10\/10/i)).toBeInTheDocument()
+    expect(screen.getByText(/Excelente trabalho na Aula 01, Santero!/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/Prof\. Kicko: Perfeito! Ótima frase\./i).length).toBeGreaterThan(0)
+  })
 })

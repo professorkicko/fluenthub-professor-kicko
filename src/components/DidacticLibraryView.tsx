@@ -31,6 +31,7 @@ import { CATALOG_LESSON_XP } from '../hooks/useStudentProgress'
 import type { BookingDraft, LessonMaterial, MaterialCategory } from '../types/learning'
 import { downloadLessonMaterial, formatFileSize } from '../utils/materialStorage'
 import { speakEnglish, stopSpeaking } from '../utils/speech'
+import { useWorksheetsContext } from '../utils/worksheetHelpers'
 import { MaterialPreviewModal } from './MaterialPreviewModal'
 import { VoiceSettingsBar } from './VoiceSettingsBar'
 
@@ -110,8 +111,16 @@ function MaterialCardRow({
   item: LessonMaterial
   onPreview: (mat: LessonMaterial) => void
 }) {
+  const worksheetCtx = useWorksheetsContext()
   const cat = CATEGORY_META[item.category ?? 'geral']
   const isHtml = item.kind === 'html'
+  const isEditablePdf = item.kind === 'pdf' && !item.teacherOnly
+  const isTeacher = worksheetCtx?.session?.role === 'teacher'
+  const effectiveStudentId = isTeacher ? item.studentId : worksheetCtx?.session?.studentId
+  const submission =
+    worksheetCtx && effectiveStudentId && isEditablePdf
+      ? worksheetCtx.getSubmission(effectiveStudentId, item.id)
+      : undefined
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-4 py-3.5">
@@ -126,6 +135,23 @@ function MaterialCardRow({
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[10px] font-semibold text-[#f6c478]">
               <Shield className="h-2.5 w-2.5" aria-hidden="true" />
               Exclusivo do Professor
+            </span>
+          )}
+          {submission && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                submission.status === 'corrigido'
+                  ? 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]'
+                  : submission.status === 'enviado'
+                    ? 'bg-[var(--color-ochre-soft)] text-[var(--color-ochre)]'
+                    : 'bg-[#eff6ff] text-[#1d4ed8]'
+              }`}
+            >
+              {submission.status === 'corrigido'
+                ? `Corrigido${submission.teacherGrade ? ` · ${submission.teacherGrade}` : ''}`
+                : submission.status === 'enviado'
+                  ? 'Enviado p/ correção'
+                  : 'Em andamento'}
             </span>
           )}
           <span className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-2 py-0.5 font-[var(--font-mono)] text-[10px] text-[var(--color-slate-muted)]">
@@ -145,14 +171,26 @@ function MaterialCardRow({
         <button
           type="button"
           onClick={() => onPreview(item)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-ink)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-ink-soft)]"
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition-colors ${
+            isEditablePdf
+              ? 'bg-[var(--color-terracotta)] hover:bg-[var(--color-terracotta-dark)]'
+              : 'bg-[var(--color-ink)] hover:bg-[var(--color-ink-soft)]'
+          }`}
         >
           {isHtml ? (
             <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          Visualizar online
+          {isEditablePdf
+            ? isTeacher
+              ? submission
+                ? 'Corrigir PDF'
+                : 'Abrir / Corrigir'
+              : submission?.status === 'corrigido'
+                ? 'Ver correção'
+                : 'Responder PDF'
+            : 'Visualizar online'}
         </button>
         <button
           type="button"

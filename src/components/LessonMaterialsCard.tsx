@@ -14,6 +14,7 @@ import { useMemo, useState } from 'react'
 import { type AddMaterialInput, getMaterialsForLesson } from '../hooks/useMaterials'
 import type { LessonMaterial, StudentRecord } from '../types/learning'
 import { downloadLessonMaterial, formatFileSize } from '../utils/materialStorage'
+import { useWorksheetsContext } from '../utils/worksheetHelpers'
 import { MaterialPreviewModal } from './MaterialPreviewModal'
 
 interface LessonMaterialsCardProps {
@@ -43,6 +44,7 @@ export function LessonMaterialsCard({
   onAddMaterial,
   onRemoveMaterial,
 }: LessonMaterialsCardProps) {
+  const worksheetCtx = useWorksheetsContext()
   const defaultStudentForTrack = useMemo(() => {
     const matched = students.filter((s) => s.assignedTrackIds.includes(trackId))
     return matched.length === 1 ? matched[0].id : ''
@@ -125,6 +127,13 @@ export function LessonMaterialsCard({
 
   const renderMaterialRow = (item: LessonMaterial, isExactLesson: boolean) => {
     const linkedStudent = students.find((s) => s.id === item.studentId)
+    const effectiveStudentId = isTeacher ? item.studentId : studentId
+    const sub =
+      worksheetCtx && effectiveStudentId && !item.teacherOnly
+        ? worksheetCtx.getSubmission(effectiveStudentId, item.id)
+        : undefined
+    const isEditablePdf = item.kind === 'pdf' && !item.teacherOnly
+
     return (
       <div
         key={item.id}
@@ -146,6 +155,23 @@ export function LessonMaterialsCard({
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[10px] font-semibold text-[#f6c478]">
                 <Shield className="h-2.5 w-2.5" aria-hidden="true" />
                 Somente Professor
+              </span>
+            )}
+            {sub && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  sub.status === 'corrigido'
+                    ? 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]'
+                    : sub.status === 'enviado'
+                      ? 'bg-[var(--color-ochre-soft)] text-[var(--color-ochre)]'
+                      : 'bg-[#eff6ff] text-[#1d4ed8]'
+                }`}
+              >
+                {sub.status === 'corrigido'
+                  ? `Corrigido${sub.teacherGrade ? ` · ${sub.teacherGrade}` : ''}`
+                  : sub.status === 'enviado'
+                    ? 'Enviado p/ correção'
+                    : 'Em andamento'}
               </span>
             )}
             {isTeacher && linkedStudent && !item.teacherOnly && (
@@ -184,10 +210,22 @@ export function LessonMaterialsCard({
               <button
                 type="button"
                 onClick={() => setPreviewMaterial(item)}
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-ink-soft)]"
+                className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white ${
+                  isEditablePdf
+                    ? 'bg-[var(--color-terracotta)] hover:bg-[var(--color-terracotta-dark)]'
+                    : 'bg-[var(--color-ink)] hover:bg-[var(--color-ink-soft)]'
+                }`}
               >
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                Abrir PDF
+                {isEditablePdf
+                  ? isTeacher
+                    ? sub
+                      ? 'Corrigir PDF'
+                      : 'Abrir / Corrigir'
+                    : sub?.status === 'corrigido'
+                      ? 'Ver correção'
+                      : 'Responder PDF'
+                  : 'Abrir PDF'}
               </button>
               <button
                 type="button"

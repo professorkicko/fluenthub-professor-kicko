@@ -164,3 +164,49 @@ export interface BookingDraft {
   preferredSchedule: string
   notes: string
 }
+
+export type WorksheetStatus = 'rascunho' | 'enviado' | 'corrigido'
+
+export interface WorksheetTextAnnotation {
+  id: string
+  page: number
+  xPercent: number
+  yPercent: number
+  text: string
+  author: 'student' | 'teacher'
+  fontSize?: number
+  correctionStatus?: 'pending' | 'correct' | 'needs-review'
+  teacherNote?: string
+}
+
+export interface WorksheetStrokePoint {
+  xPercent: number
+  yPercent: number
+}
+
+export interface WorksheetStroke {
+  id: string
+  page: number
+  author: 'student' | 'teacher'
+  color: string
+  width: number
+  points: WorksheetStrokePoint[]
+}
+
+export interface WorksheetSubmission {
+  id: string
+  studentId: string
+  studentName: string
+  materialId: string
+  materialTitle: string
+  lessonCode?: string
+  status: WorksheetStatus
+  annotations: WorksheetTextAnnotation[]
+  strokes: WorksheetStroke[]
+  notebookText: string
+  teacherGrade?: string
+  teacherFeedback?: string
+  submittedAt?: string
+  gradedAt?: string
+  updatedAt: string
+}

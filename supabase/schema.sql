@@ -98,3 +98,37 @@ create policy "Students view only their own or assigned track materials"
       )
     )
   );
+
+-- Editable PDF Worksheet Submissions & In-Site Teacher Grading
+create table if not exists public.worksheet_submissions (
+  id text primary key,
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  material_id text not null,
+  material_title text not null,
+  lesson_code text,
+  status text not null check (status in ('rascunho', 'enviado', 'corrigido')) default 'rascunho',
+  annotations jsonb not null default '[]'::jsonb,
+  strokes jsonb not null default '[]'::jsonb,
+  notebook_text text not null default '',
+  teacher_grade text,
+  teacher_feedback text,
+  submitted_at timestamptz,
+  graded_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.worksheet_submissions enable row level security;
+
+create policy "Students manage their own worksheet submissions"
+  on public.worksheet_submissions for all
+  using (student_id = auth.uid())
+  with check (student_id = auth.uid());
+
+create policy "Teacher can view and grade all worksheet submissions"
+  on public.worksheet_submissions for all
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role = 'teacher'
+    )
+  );
