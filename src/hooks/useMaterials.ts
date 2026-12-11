@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DEFAULT_MATERIALS } from '../data/defaultMaterials'
 import type { LessonMaterial, MaterialKind } from '../types/learning'
 import { deleteMaterialBlob, saveMaterialBlob } from '../utils/materialStorage'
 
 export const MATERIALS_STORAGE_KEY = 'fluenthub_professor_kicko_materials_v1'
+const DISMISSED_PRESET_KEY = 'fluenthub_professor_kicko_materials_dismissed_v1'
 
 function createMaterialId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -11,15 +13,43 @@ function createMaterialId(): string {
   return `mat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 }
 
-function loadMaterials(): LessonMaterial[] {
+function loadDismissedIds(): string[] {
   if (typeof window === 'undefined') return []
   try {
-    const raw = window.localStorage.getItem(MATERIALS_STORAGE_KEY)
+    const raw = window.localStorage.getItem(DISMISSED_PRESET_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? (parsed as LessonMaterial[]) : []
+    return Array.isArray(parsed) ? (parsed as string[]) : []
   } catch {
     return []
+  }
+}
+
+function saveDismissedIds(ids: string[]): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(DISMISSED_PRESET_KEY, JSON.stringify(ids))
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}
+
+function loadMaterials(): LessonMaterial[] {
+  if (typeof window === 'undefined') return DEFAULT_MATERIALS
+  const dismissed = new Set(loadDismissedIds())
+  try {
+    const raw = window.localStorage.getItem(MATERIALS_STORAGE_KEY)
+    const saved = raw ? ((JSON.parse(raw) as unknown) ?? []) : []
+    const savedList = Array.isArray(saved) ? (saved as LessonMaterial[]) : []
+    const existingIds = new Set(savedList.map((item) => item.id))
+
+    const missingPresets = DEFAULT_MATERIALS.filter(
+      (preset) => !existingIds.has(preset.id) && !dismissed.has(preset.id),
+    )
+
+    return [...savedList, ...missingPresets]
+  } catch {
+    return DEFAULT_MATERIALS.filter((preset) => !dismissed.has(preset.id))
   }
 }
 
@@ -49,6 +79,7 @@ export interface AddMaterialInput {
   studentId?: string
   trackId?: string
   lessonCode?: string
+  teacherOnly?: boolean
 }
 
 export function useMaterials() {
@@ -84,6 +115,7 @@ export function useMaterials() {
       studentId: input.studentId || undefined,
       trackId: input.trackId || undefined,
       lessonCode: input.lessonCode?.trim().toUpperCase() || undefined,
+      teacherOnly: Boolean(input.teacherOnly),
       createdAt: new Date().toISOString(),
     }
 
@@ -92,6 +124,11 @@ export function useMaterials() {
   }, [])
 
   const removeMaterial = useCallback(async (id: string) => {
+    if (DEFAULT_MATERIALS.some((preset) => preset.id === id)) {
+      const dismissed = new Set(loadDismissedIds())
+      dismissed.add(id)
+      saveDismissedIds([...dismissed])
+    }
     setMaterials((prev) => prev.filter((item) => item.id !== id))
     await deleteMaterialBlob(id)
   }, [])
@@ -109,11 +146,63 @@ export function filterMaterialsForStudent(
   assignedTrackIds: string[],
 ): LessonMaterial[] {
   return materials.filter((item) => {
+    // Teacher-only guides & answer keys are NEVER visible to students
+    if (item.teacherOnly) {
+      return false
+    }
     if (item.studentId) {
       return item.studentId === studentId
     }
     if (item.trackId) {
       return assignedTrackIds.includes(item.trackId)
+    }
+    return false
+  })
+}
+
+export function getMaterialsForLesson(
+  materials: LessonMaterial[],
+  lesson: { code: string; trackId: string },
+  opts: { isTeacher: boolean; studentId?: string; assignedTrackIds?: string[] },
+): { exact: LessonMaterial[]; track: LessonMaterial[] } {
+  const scoped = opts.isTeacher
+    ? materials
+    : filterMaterialsForStudent(materials, opts.studentId ?? '', opts.assignedTrackIds ?? [])
+
+  const normCode = lesson.code.trim().toUpperCase()
+  const exact: LessonMaterial[] = []
+  const track: LessonMaterial[] = []
+
+  for (const item of scoped) {
+    const itemCode = item.lessonCode?.trim().toUpperCase() ?? ''
+    if (itemCode && (itemCode === normCode || itemCode.startsWith(`${normCode}-`))) {
+      exact.push(item)
+    } else if (item.trackId === lesson.trackId) {
+      track.push(item)
+    }
+  }
+
+  return { exact, track }
+}
+
+export function getMaterialsForClassroom(
+  materials: LessonMaterial[],
+  room: { studentId?: string; studentIds?: string[]; trackIds: string[] },
+  opts: { isTeacher: boolean; studentId?: string; assignedTrackIds?: string[] },
+): LessonMaterial[] {
+  const scoped = opts.isTeacher
+    ? materials
+    : filterMaterialsForStudent(materials, opts.studentId ?? '', opts.assignedTrackIds ?? [])
+
+  return scoped.filter((item) => {
+    if (room.studentId && item.studentId === room.studentId) return true
+    if (room.studentIds && item.studentId && room.studentIds.includes(item.studentId)) return true
+    if (item.trackId && room.trackIds.includes(item.trackId)) {
+      // In a 1-on-1 room, don't leak another student's individual file that shares the track
+      if (room.studentId && item.studentId && item.studentId !== room.studentId) {
+        return false
+      }
+      return true
     }
     return false
   })

@@ -5,11 +5,16 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardCheck,
+  FileText,
+  Mic,
   Quote,
   Search,
+  Square,
+  Trash2,
+  Upload,
   Volume2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CATALOG_LESSONS,
   CATALOG_TRACKS,
@@ -17,17 +22,38 @@ import {
   TEACHING_LINES,
   type TeachingLineId,
 } from '../data/catalog'
+import { type AddMaterialInput, getMaterialsForLesson } from '../hooks/useMaterials'
 import { CATALOG_LESSON_XP } from '../hooks/useStudentProgress'
-import type { BookingDraft, StudentCefrLevel } from '../types/learning'
-import { speakEnglish } from '../utils/speech'
+import type {
+  BookingDraft,
+  LessonMaterial,
+  StudentCefrLevel,
+  StudentRecord,
+} from '../types/learning'
+import {
+  buildLessonAudioKey,
+  deleteLessonAudioBlob,
+  listLessonAudioKeys,
+  loadLessonAudioBlob,
+  saveLessonAudioBlob,
+} from '../utils/lessonAudioStorage'
+import { playRecordedAudioBlob, speakEnglish, stopSpeaking } from '../utils/speech'
+import { LessonMaterialsCard } from './LessonMaterialsCard'
+import { VoiceSettingsBar } from './VoiceSettingsBar'
 
 interface CatalogBrowserProps {
   initialLineFilter?: 'ALL' | TeachingLineId
+  isTeacher?: boolean
+  studentId?: string
   allowedTrackIds?: string[]
   studentDisplayName?: string
+  students?: StudentRecord[]
+  materials?: LessonMaterial[]
   completedCatalogLessonIds: string[]
   onToggleCatalogLessonComplete: (lessonId: string) => void
   onScheduleLesson: (draft: Partial<BookingDraft>) => void
+  onAddMaterial?: (input: AddMaterialInput) => Promise<LessonMaterial>
+  onRemoveMaterial?: (id: string) => Promise<void>
 }
 
 const CEFR_LEVELS: StudentCefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1']
@@ -35,32 +61,164 @@ const PAGE_SIZE = 24
 
 function CatalogLessonDetail({
   lesson,
+  isTeacher,
+  studentId,
+  allowedTrackIds,
+  students,
+  materials,
   isCompleted,
   nextInTrack,
   onBack,
   onToggleComplete,
   onOpenLesson,
   onScheduleLesson,
+  onAddMaterial,
+  onRemoveMaterial,
 }: {
   lesson: CatalogLesson
+  isTeacher: boolean
+  studentId?: string
+  allowedTrackIds?: string[]
+  students: StudentRecord[]
+  materials: LessonMaterial[]
   isCompleted: boolean
   nextInTrack: CatalogLesson | null
   onBack: () => void
   onToggleComplete: (lessonId: string) => void
   onOpenLesson: (lessonId: string) => void
   onScheduleLesson: (draft: Partial<BookingDraft>) => void
+  onAddMaterial?: (input: AddMaterialInput) => Promise<LessonMaterial>
+  onRemoveMaterial?: (id: string) => Promise<void>
 }) {
   const [speechRate, setSpeechRate] = useState<number>(1)
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null)
+  const [recordedKeys, setRecordedKeys] = useState<Set<string>>(() => new Set())
+  const [recordingIndex, setRecordingIndex] = useState<number | null>(null)
+  const [audioNotice, setAudioNotice] = useState<string | null>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
 
   const lineMeta = TEACHING_LINES.find((line) => line.id === lesson.lineId)
 
-  const handleSpeak = (index: number, phrase: string) => {
+  useEffect(() => {
+    let active = true
+    void listLessonAudioKeys(lesson.id).then((keys) => {
+      if (active) {
+        setRecordedKeys(new Set(keys))
+      }
+    })
+    return () => {
+      active = false
+      stopSpeaking()
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop()
+      }
+    }
+  }, [lesson.id])
+
+  const handleSpeak = async (index: number, phrase: string) => {
+    if (speakingIndex === index) {
+      stopSpeaking()
+      setSpeakingIndex(null)
+      return
+    }
+
+    setAudioNotice(null)
     setSpeakingIndex(index)
-    speakEnglish(phrase, speechRate)
-    window.setTimeout(() => {
-      setSpeakingIndex((current) => (current === index ? null : current))
-    }, 1200)
+
+    const key = buildLessonAudioKey(lesson.id, index)
+    if (recordedKeys.has(key)) {
+      const blob = await loadLessonAudioBlob(key)
+      if (blob) {
+        playRecordedAudioBlob(
+          blob,
+          speechRate,
+          () => setSpeakingIndex((current) => (current === index ? null : current)),
+          () => setSpeakingIndex((current) => (current === index ? null : current)),
+        )
+        return
+      }
+    }
+
+    speakEnglish(phrase, speechRate, {
+      onEnd: () => setSpeakingIndex((current) => (current === index ? null : current)),
+      onNoEnglishVoice: () =>
+        setAudioNotice(
+          'Nenhuma voz em inglês encontrada neste navegador (bloqueamos o áudio em português BR). Ative o pacote English (US) no Chrome/Edge ou grave sua voz real ao lado.',
+        ),
+    })
+  }
+
+  const handleToggleRecord = async (index: number) => {
+    setAudioNotice(null)
+
+    if (recordingIndex === index) {
+      mediaRecorderRef.current?.stop()
+      return
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setAudioNotice('Seu navegador não suporta gravação direta. Use o botão "Subir áudio".')
+      return
+    }
+
+    try {
+      stopSpeaking()
+      setSpeakingIndex(null)
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      audioChunksRef.current = []
+      mediaRecorderRef.current = recorder
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data)
+        }
+      }
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop())
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        })
+        if (blob.size > 0) {
+          const key = buildLessonAudioKey(lesson.id, index)
+          await saveLessonAudioBlob(key, blob)
+          setRecordedKeys((prev) => new Set([...prev, key]))
+          setAudioNotice('Gravação real do professor salva para esta frase!')
+        }
+        setRecordingIndex(null)
+      }
+
+      recorder.start()
+      setRecordingIndex(index)
+    } catch {
+      setAudioNotice('Permita o acesso ao microfone para gravar sua voz ou use "Subir áudio".')
+      setRecordingIndex(null)
+    }
+  }
+
+  const handleUploadAudio = async (index: number, file: File | null) => {
+    if (!file) return
+    const key = buildLessonAudioKey(lesson.id, index)
+    await saveLessonAudioBlob(key, file)
+    setRecordedKeys((prev) => new Set([...prev, key]))
+    setAudioNotice(`Áudio "${file.name}" vinculado a esta frase!`)
+  }
+
+  const handleDeleteAudio = async (index: number) => {
+    const key = buildLessonAudioKey(lesson.id, index)
+    await deleteLessonAudioBlob(key)
+    setRecordedKeys((prev) => {
+      const next = new Set(prev)
+      next.delete(key)
+      return next
+    })
+    setAudioNotice('Áudio personalizado removido. Usando voz neural em inglês.')
   }
 
   return (
@@ -68,7 +226,10 @@ function CatalogLessonDetail({
       <button
         id="catalog-detail-back"
         type="button"
-        onClick={onBack}
+        onClick={() => {
+          stopSpeaking()
+          onBack()
+        }}
         className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-slate-muted)] transition-colors hover:text-[var(--color-ink)]"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -105,40 +266,13 @@ function CatalogLessonDetail({
 
         {/* Content & Audio Samples */}
         <section className="editorial-card rounded-2xl p-6 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-3">
             <h3 className="text-xl font-semibold text-[var(--color-ink)]">
               Conteúdo e exemplos principais
             </h3>
 
             {lesson.englishSamples.length > 0 && (
-              <div
-                className="inline-flex items-center rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] p-1 text-xs font-medium"
-                role="group"
-                aria-label="Velocidade da pronúncia"
-              >
-                <button
-                  type="button"
-                  onClick={() => setSpeechRate(1)}
-                  className={`rounded-full px-3 py-1 transition-colors ${
-                    speechRate === 1
-                      ? 'bg-[var(--color-ink)] text-white'
-                      : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-                  }`}
-                >
-                  1.0x Normal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSpeechRate(0.75)}
-                  className={`rounded-full px-3 py-1 transition-colors ${
-                    speechRate === 0.75
-                      ? 'bg-[var(--color-ink)] text-white'
-                      : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-                  }`}
-                >
-                  0.75x Devagar
-                </button>
-              </div>
+              <VoiceSettingsBar speechRate={speechRate} onChangeSpeechRate={setSpeechRate} />
             )}
           </div>
 
@@ -146,31 +280,130 @@ function CatalogLessonDetail({
             {lesson.contentAndExamples}
           </p>
 
+          {audioNotice && (
+            <p
+              role="status"
+              className="mt-3 rounded-xl bg-[var(--color-forest-soft)] px-3.5 py-2 text-xs font-medium text-[var(--color-forest)]"
+            >
+              {audioNotice}
+            </p>
+          )}
+
           {lesson.englishSamples.length > 0 && (
-            <div className="mt-5 space-y-2.5">
+            <div className="mt-5 space-y-3">
               <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.12em] text-[var(--color-forest)]">
                 Pratique a pronúncia em voz alta
               </p>
-              <div className="flex flex-wrap gap-2">
-                {lesson.englishSamples.map((sample, index) => (
-                  <button
-                    key={`${lesson.id}-sample-${index}`}
-                    type="button"
-                    onClick={() => handleSpeak(index, sample)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-left text-xs font-semibold transition-colors ${
-                      speakingIndex === index
-                        ? 'border-[var(--color-terracotta)] bg-[var(--color-terracotta)] text-white'
-                        : 'border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]'
-                    }`}
-                  >
-                    <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{sample}</span>
-                  </button>
-                ))}
+              <div className="space-y-2.5">
+                {lesson.englishSamples.map((sample, index) => {
+                  const key = buildLessonAudioKey(lesson.id, index)
+                  const hasCustomAudio = recordedKeys.has(key)
+                  const isPlaying = speakingIndex === index
+                  const isRecording = recordingIndex === index
+
+                  return (
+                    <div
+                      key={`${lesson.id}-sample-${index}`}
+                      className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-ivory)]/60 p-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleSpeak(index, sample)}
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-left text-xs font-semibold transition-colors ${
+                          isPlaying
+                            ? 'border-[var(--color-terracotta)] bg-[var(--color-terracotta)] text-white'
+                            : 'border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]'
+                        }`}
+                      >
+                        {isPlaying ? (
+                          <Square className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>{sample}</span>
+                        {hasCustomAudio && (
+                          <span className="rounded-full bg-[var(--color-forest)] px-2 py-0.5 text-[10px] font-semibold text-white">
+                            Voz do Professor
+                          </span>
+                        )}
+                      </button>
+
+                      {isTeacher && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleRecord(index)}
+                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                              isRecording
+                                ? 'bg-[var(--color-terracotta)] text-white'
+                                : 'border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]'
+                            }`}
+                          >
+                            {isRecording ? (
+                              <>
+                                <Square className="h-3 w-3" aria-hidden="true" />
+                                Parar e salvar
+                              </>
+                            ) : (
+                              <>
+                                <Mic
+                                  className="h-3 w-3 text-[var(--color-terracotta)]"
+                                  aria-hidden="true"
+                                />
+                                {hasCustomAudio ? 'Regravar voz' : 'Gravar minha voz'}
+                              </>
+                            )}
+                          </button>
+
+                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-3 py-1.5 text-[11px] font-semibold text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]">
+                            <Upload className="h-3 w-3" aria-hidden="true" />
+                            Subir MP3
+                            <input
+                              type="file"
+                              accept="audio/*"
+                              className="sr-only"
+                              onChange={(event) => {
+                                const file = event.target.files?.[0] ?? null
+                                void handleUploadAudio(index, file)
+                                event.target.value = ''
+                              }}
+                            />
+                          </label>
+
+                          {hasCustomAudio && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteAudio(index)}
+                              title="Remover gravação personalizada"
+                              aria-label="Remover gravação personalizada"
+                              className="rounded-full border border-[var(--color-hairline)] p-1.5 text-[var(--color-slate-muted)] hover:border-[var(--color-terracotta)] hover:text-[var(--color-terracotta)]"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}
         </section>
+
+        {/* Graphic Materials Attached to this Lesson / Track */}
+        <LessonMaterialsCard
+          lessonCode={lesson.code}
+          lessonTitle={lesson.title}
+          trackId={lesson.trackId}
+          isTeacher={isTeacher}
+          studentId={studentId}
+          assignedTrackIds={allowedTrackIds}
+          students={students}
+          materials={materials}
+          onAddMaterial={onAddMaterial}
+          onRemoveMaterial={onRemoveMaterial}
+        />
 
         {/* Professor Tip & Review Activity */}
         <div className="grid gap-5 md:grid-cols-2">
@@ -264,11 +497,17 @@ function CatalogLessonDetail({
 
 export function CatalogBrowser({
   initialLineFilter = 'ALL',
+  isTeacher = false,
+  studentId,
   allowedTrackIds,
   studentDisplayName,
+  students = [],
+  materials = [],
   completedCatalogLessonIds,
   onToggleCatalogLessonComplete,
   onScheduleLesson,
+  onAddMaterial,
+  onRemoveMaterial,
 }: CatalogBrowserProps) {
   const isStudentScoped = Boolean(allowedTrackIds && allowedTrackIds.length > 0)
 
@@ -325,6 +564,11 @@ export function CatalogBrowser({
       <CatalogLessonDetail
         key={selectedLesson.id}
         lesson={selectedLesson}
+        isTeacher={isTeacher}
+        studentId={studentId}
+        allowedTrackIds={allowedTrackIds}
+        students={students}
+        materials={materials}
         isCompleted={completedCatalogLessonIds.includes(selectedLesson.id)}
         nextInTrack={nextInTrack}
         onBack={() => setSelectedLessonId(null)}
@@ -334,6 +578,8 @@ export function CatalogBrowser({
           window.scrollTo({ top: 0, behavior: 'smooth' })
         }}
         onScheduleLesson={onScheduleLesson}
+        onAddMaterial={onAddMaterial}
+        onRemoveMaterial={onRemoveMaterial}
       />
     )
   }
@@ -552,6 +798,13 @@ export function CatalogBrowser({
         <div className="grid gap-4 md:grid-cols-2">
           {displayedLessons.map((lesson) => {
             const isCompleted = completedCatalogLessonIds.includes(lesson.id)
+            const matchedMats = getMaterialsForLesson(materials, lesson, {
+              isTeacher,
+              studentId,
+              assignedTrackIds: allowedTrackIds,
+            })
+            const lessonMatCount = matchedMats.exact.length + matchedMats.track.length
+
             return (
               <article
                 key={lesson.id}
@@ -559,13 +812,19 @@ export function CatalogBrowser({
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold text-white">
                         {lesson.code}
                       </span>
                       <span className="rounded-full bg-[var(--color-ivory-deep)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold text-[var(--color-ink)]">
                         {lesson.level}
                       </span>
+                      {lessonMatCount > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-terracotta-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-terracotta-dark)]">
+                          <FileText className="h-3 w-3" aria-hidden="true" />
+                          {lessonMatCount} PDF{lessonMatCount > 1 ? 's' : ''}
+                        </span>
+                      )}
                     </div>
 
                     {isCompleted && (

@@ -54,27 +54,27 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--color-hairline)] bg-[var(--color-ivory)]/92 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <button
           id="nav-brand-button"
           type="button"
           onClick={() => handleSelect('inicio')}
-          className="group flex shrink-0 items-center gap-3 text-left"
+          className="group flex shrink-0 items-center gap-2.5 text-left"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-ink)] text-[var(--color-ivory)] transition-transform duration-200 group-hover:scale-105">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-ink)] text-[var(--color-ivory)] transition-transform duration-200 group-hover:scale-105">
             <GraduationCap className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="flex flex-col">
             <span className="font-[var(--font-display)] text-lg font-semibold leading-none text-[var(--color-ink)]">
               FluentHub
             </span>
-            <span className="mt-1 text-xs font-medium tracking-wide text-[var(--color-slate-muted)]">
+            <span className="mt-1 text-[11px] font-medium tracking-wide text-[var(--color-slate-muted)]">
               Professor Kicko
             </span>
           </span>
         </button>
 
-        <nav aria-label="Navegação principal" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Navegação principal" className="hidden items-center gap-0.5 lg:flex">
           {navItems.map((item) => {
             const isActive = activeTab === item.id
             return (
@@ -84,7 +84,7 @@ export function Navbar({
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
                   isActive
                     ? 'bg-[var(--color-ink)] text-[var(--color-ivory)]'
                     : 'text-[var(--color-slate-muted)] hover:bg-[var(--color-ivory-deep)] hover:text-[var(--color-ink)]'
@@ -96,29 +96,31 @@ export function Navbar({
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
-          <button
-            id="nav-xp-summary"
-            type="button"
-            onClick={() => handleSelect('progresso')}
-            className="flex items-center gap-2 rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:border-[var(--color-hairline-strong)]"
-            title="Ver meu progresso detalhado"
-          >
-            <span className="flex items-center gap-1 text-[var(--color-terracotta)]">
-              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="font-[var(--font-mono)]">{totalXp} XP</span>
-            </span>
-            <span className="h-3.5 w-px bg-[var(--color-hairline)]" aria-hidden="true" />
-            <span className="flex items-center gap-1 text-[var(--color-forest)]">
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="font-[var(--font-mono)]">
-                {completedCount}/{LESSONS.length}
+        <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          {session?.role !== 'teacher' && (
+            <button
+              id="nav-xp-summary"
+              type="button"
+              onClick={() => handleSelect('progresso')}
+              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:border-[var(--color-hairline-strong)]"
+              title="Ver meu progresso detalhado"
+            >
+              <span className="flex items-center gap-1 text-[var(--color-terracotta)]">
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="font-[var(--font-mono)]">{totalXp} XP</span>
               </span>
-            </span>
-          </button>
+              <span className="h-3.5 w-px bg-[var(--color-hairline)]" aria-hidden="true" />
+              <span className="flex items-center gap-1 text-[var(--color-forest)]">
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="font-[var(--font-mono)]">
+                  {completedCount}/{LESSONS.length}
+                </span>
+              </span>
+            </button>
+          )}
 
           {session ? (
-            <div className="flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-1 pl-3 pr-1.5 text-xs font-semibold text-[var(--color-ink)]">
+            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-1 pl-3 pr-1.5 text-xs font-semibold text-[var(--color-ink)]">
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 {session.role === 'teacher' ? (
                   <GraduationCap
@@ -158,7 +160,7 @@ export function Navbar({
             id="nav-schedule-button"
             type="button"
             onClick={onOpenBooking}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--color-terracotta)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--color-terracotta)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)]"
           >
             <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
             Agendar aula

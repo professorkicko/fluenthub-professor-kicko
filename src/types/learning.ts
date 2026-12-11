@@ -18,14 +18,16 @@ export interface LessonMaterial {
   title: string
   description: string
   kind: MaterialKind
-  storageType: 'local-file' | 'external-url'
+  storageType: 'local-file' | 'external-url' | 'bundled-asset'
   externalUrl?: string
+  assetPath?: string
   fileName?: string
   fileSizeBytes?: number
   mimeType?: string
   studentId?: string
   trackId?: string
   lessonCode?: string
+  teacherOnly?: boolean
   createdAt: string
 }
 

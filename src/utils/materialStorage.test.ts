@@ -84,4 +84,36 @@ describe('materialStorage & useMaterials helpers', () => {
     ])
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
+
+  it('includes Amanda & Carolina student PDFs and strictly hides Teacher Guides from students', async () => {
+    const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
+    expect(DEFAULT_MATERIALS).toHaveLength(20)
+
+    const amandaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-amanda', [
+      'higher-gastronomy',
+    ])
+    expect(amandaVisible.map((m) => m.id)).toEqual([
+      'mat-amanda-unit1-student',
+      'mat-amanda-unit2-student',
+    ])
+    expect(amandaVisible.some((m) => m.teacherOnly)).toBe(false)
+
+    const carolinaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-carolina', [
+      'conversacao-viagens-gastronomia',
+    ])
+    expect(carolinaVisible).toHaveLength(8)
+    expect(carolinaVisible.every((m) => m.studentId === 'student-carolina')).toBe(true)
+    expect(carolinaVisible.some((m) => m.teacherOnly)).toBe(false)
+
+    const andrezaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-andreza', [
+      'english-in-real-life',
+    ])
+    expect(andrezaVisible).toHaveLength(0)
+
+    const msgAmanda = buildMaterialShareMessage(DEFAULT_MATERIALS[0], 'Amanda')
+    expect(msgAmanda).toContain('Amanda_Unit1_Material_da_Aluna.pdf')
+
+    const msgCarol = buildMaterialShareMessage(carolinaVisible[0], 'Carolina')
+    expect(msgCarol).toContain('Carolina_Aula_01_Aluna.pdf')
+  })
 })

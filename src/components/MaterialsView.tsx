@@ -13,6 +13,7 @@ import {
   Plus,
   Presentation,
   Search,
+  Shield,
   Trash2,
   Upload,
   X,
@@ -30,12 +31,14 @@ import {
   buildMaterialWhatsAppUrl,
   formatFileSize,
   loadMaterialBlob,
+  resolveMaterialAssetUrl,
 } from '../utils/materialStorage'
 
 interface MaterialsViewProps {
   session: AuthSession | null
   students: StudentRecord[]
   materials: LessonMaterial[]
+  activeStudentTracks?: string[]
   onAddMaterial: (input: AddMaterialInput) => Promise<LessonMaterial>
   onRemoveMaterial: (id: string) => Promise<void>
   onRequireLogin: (role?: 'student' | 'teacher') => void
@@ -71,6 +74,7 @@ export function MaterialsView({
   session,
   students,
   materials,
+  activeStudentTracks,
   onAddMaterial,
   onRemoveMaterial,
   onRequireLogin,
@@ -84,6 +88,7 @@ export function MaterialsView({
   const [targetStudentId, setTargetStudentId] = useState('')
   const [targetTrackId, setTargetTrackId] = useState('')
   const [lessonCode, setLessonCode] = useState('')
+  const [teacherOnly, setTeacherOnly] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -98,7 +103,7 @@ export function MaterialsView({
 
   useEffect(() => {
     return () => {
-      if (previewObjectUrl) {
+      if (previewObjectUrl && previewObjectUrl.startsWith('blob:')) {
         URL.revokeObjectURL(previewObjectUrl)
       }
     }
@@ -113,7 +118,7 @@ export function MaterialsView({
       : filterMaterialsForStudent(
           materials,
           session.studentId ?? '',
-          session.assignedTrackIds ?? [],
+          activeStudentTracks ?? session.assignedTrackIds ?? [],
         )
 
     const q = search.trim().toLowerCase()
@@ -127,7 +132,7 @@ export function MaterialsView({
       }
       return true
     })
-  }, [session, isTeacher, materials, search, kindFilter, studentFilter])
+  }, [session, isTeacher, materials, activeStudentTracks, search, kindFilter, studentFilter])
 
   if (!session) {
     return (
@@ -199,6 +204,7 @@ export function MaterialsView({
         studentId: targetStudentId || undefined,
         trackId: targetTrackId || undefined,
         lessonCode: lessonCode || undefined,
+        teacherOnly,
       })
 
       setTitle('')
@@ -206,6 +212,7 @@ export function MaterialsView({
       setExternalUrl('')
       setSelectedFile(null)
       setLessonCode('')
+      setTeacherOnly(false)
       setShowAddForm(false)
     } finally {
       setSaving(false)
@@ -213,13 +220,21 @@ export function MaterialsView({
   }
 
   const handleOpenPreview = async (material: LessonMaterial) => {
+    if (material.storageType === 'bundled-asset' && material.assetPath) {
+      if (previewObjectUrl && previewObjectUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewObjectUrl)
+      }
+      setPreviewObjectUrl(resolveMaterialAssetUrl(material.assetPath))
+      setPreviewMaterial(material)
+      return
+    }
     if (material.externalUrl) {
       window.open(material.externalUrl, '_blank', 'noopener,noreferrer')
       return
     }
     const blob = await loadMaterialBlob(material.id)
     if (!blob) return
-    if (previewObjectUrl) {
+    if (previewObjectUrl && previewObjectUrl.startsWith('blob:')) {
       URL.revokeObjectURL(previewObjectUrl)
     }
     const url = URL.createObjectURL(blob)
@@ -228,6 +243,13 @@ export function MaterialsView({
   }
 
   const handleDownloadFile = async (material: LessonMaterial) => {
+    if (material.storageType === 'bundled-asset' && material.assetPath) {
+      const link = document.createElement('a')
+      link.href = resolveMaterialAssetUrl(material.assetPath)
+      link.download = material.fileName || `${material.title}.pdf`
+      link.click()
+      return
+    }
     if (material.externalUrl) {
       window.open(material.externalUrl, '_blank', 'noopener,noreferrer')
       return
@@ -472,7 +494,14 @@ export function MaterialsView({
               <select
                 id="material-form-student"
                 value={targetStudentId}
-                onChange={(event) => setTargetStudentId(event.target.value)}
+                onChange={(event) => {
+                  const nextId = event.target.value
+                  setTargetStudentId(nextId)
+                  const picked = students.find((s) => s.id === nextId)
+                  if (picked && picked.assignedTrackIds[0] && !targetTrackId) {
+                    setTargetTrackId(picked.assignedTrackIds[0])
+                  }
+                }}
                 className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
               >
                 <option value="">Qualquer aluno da trilha selecionada</option>
@@ -516,6 +545,20 @@ export function MaterialsView({
               placeholder="Ex.: Revise as páginas 3 e 4 antes da nossa aula de quinta-feira."
               className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
             />
+          </label>
+
+          <label className="mt-4 flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-ink)]">
+            <input
+              id="material-form-teacher-only"
+              type="checkbox"
+              checked={teacherOnly}
+              onChange={(event) => setTeacherOnly(event.target.checked)}
+              className="h-4 w-4 accent-[var(--color-ink)]"
+            />
+            <span>
+              <strong>Uso exclusivo do Professor</strong> (Guia do Professor / gabarito — ficará
+              oculto para o aluno)
+            </span>
           </label>
 
           <div className="mt-5 flex justify-end gap-2.5">
@@ -667,14 +710,30 @@ export function MaterialsView({
                   )}
 
                   <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-medium">
+                    {material.teacherOnly && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-2.5 py-0.5 font-semibold text-[var(--color-ivory)]">
+                        <Shield className="h-3 w-3 text-[#f6c478]" aria-hidden="true" />
+                        Uso Exclusivo do Professor
+                      </span>
+                    )}
                     {linkedStudent && (
-                      <span className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-2.5 py-0.5 text-[var(--color-ink)]">
-                        Aluno: {linkedStudent.name}
+                      <span className="rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 font-semibold text-[var(--color-forest)]">
+                        {material.teacherOnly
+                          ? `Guia para aula de: ${linkedStudent.name}`
+                          : `Visível no login de: ${linkedStudent.name} (@${linkedStudent.username})`}
                       </span>
                     )}
                     {linkedTrack && (
                       <span className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-2.5 py-0.5 text-[var(--color-slate-muted)]">
                         Trilha: {linkedTrack.codePrefix}
+                      </span>
+                    )}
+                    {isTeacher && material.storageType === 'local-file' && (
+                      <span
+                        title="Arquivos enviados pelo navegador ficam salvos apenas neste navegador até conectar o Supabase ou publicar na plataforma."
+                        className="rounded-full bg-[var(--color-ochre-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--color-ochre)]"
+                      >
+                        Salvo neste navegador
                       </span>
                     )}
                   </div>
@@ -687,7 +746,7 @@ export function MaterialsView({
                       onClick={() => handleOpenPreview(material)}
                       className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-ink)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-ink-soft)]"
                     >
-                      {material.externalUrl ? (
+                      {material.storageType === 'external-url' ? (
                         <>
                           Abrir link
                           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -700,7 +759,8 @@ export function MaterialsView({
                       )}
                     </button>
 
-                    {material.storageType === 'local-file' && (
+                    {(material.storageType === 'local-file' ||
+                      material.storageType === 'bundled-asset') && (
                       <button
                         type="button"
                         onClick={() => handleDownloadFile(material)}
@@ -711,7 +771,12 @@ export function MaterialsView({
                       </button>
                     )}
 
-                    {material.storageType === 'local-file' ? (
+                    {material.teacherOnly ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-3 py-1.5 text-[11px] font-medium text-[var(--color-slate-muted)]">
+                        <Lock className="h-3 w-3" aria-hidden="true" />
+                        Oculto para alunos
+                      </span>
+                    ) : material.storageType === 'local-file' ? (
                       <button
                         type="button"
                         onClick={() => handleNativeFileShare(material, linkedStudent?.name)}
