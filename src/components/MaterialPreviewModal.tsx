@@ -12,12 +12,14 @@ import { InteractivePdfWorkbook } from './InteractivePdfWorkbook'
 interface MaterialPreviewModalProps {
   material: LessonMaterial | null
   initialStudentId?: string
+  urlHash?: string
   onClose: () => void
 }
 
 export function MaterialPreviewModal({
   material,
   initialStudentId,
+  urlHash,
   onClose,
 }: MaterialPreviewModalProps) {
   const ctx = useWorksheetsContext()
@@ -35,7 +37,12 @@ export function MaterialPreviewModal({
       setMissingLocalBlob(false)
       setPlainViewOverride(false)
       if (material.storageType === 'bundled-asset' && material.assetPath) {
-        if (active) setResolvedUrl(resolveMaterialAssetUrl(material.assetPath))
+        const base = resolveMaterialAssetUrl(material.assetPath)
+        const withHash =
+          urlHash && material.kind === 'html'
+            ? `${base}${urlHash.startsWith('#') ? urlHash : `#${urlHash}`}`
+            : base
+        if (active) setResolvedUrl(withHash)
         return
       }
       if (material.externalUrl) {
@@ -61,7 +68,7 @@ export function MaterialPreviewModal({
         URL.revokeObjectURL(createdBlobUrl)
       }
     }
-  }, [material])
+  }, [material, urlHash])
 
   if (!material) return null
 

@@ -30,8 +30,9 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
     level: 'B1',
     goal: 'English in Real Life · Conversação espontânea',
     nextClass: 'A combinar · 60 min',
-    conditions: 'Particular · 60 min · Pacote 24 aulas (Livros 1 a 3)',
-    notes: 'Sequência completa de 24 aulas (Livros 1, 2 e 3 — incluindo aulas 11–13).',
+    conditions: 'Particular · 60 min · 2x/semana · 32 aulas (Livros 1 a 4)',
+    notes:
+      'Sequência completa de 32 aulas (Livros 1 a 4 — Aulas 1 a 32 com PDFs, Gramática, Vocabulário e HTML interativo).',
     status: 'ativo',
     source: 'preset',
     assignedTrackIds: ['english-in-real-life'],

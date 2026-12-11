@@ -255,6 +255,16 @@ function DidacticLessonDetail({
   const grammarFiles = studentFiles.filter((m) => m.category === 'gramatica')
   const vocabFiles = studentFiles.filter((m) => m.category === 'vocabulario')
 
+  const extraSupportMaterials = useMemo(() => {
+    const shownIds = new Set(lesson.studentMaterialIds)
+    return supportMaterials.filter((m) => !shownIds.has(m.id))
+  }, [lesson.studentMaterialIds, supportMaterials])
+
+  const extraTeacherSupportMaterials = useMemo(() => {
+    const shownIds = new Set(lesson.teacherMaterialIds)
+    return teacherSupportMaterials.filter((m) => !shownIds.has(m.id))
+  }, [lesson.teacherMaterialIds, teacherSupportMaterials])
+
   // Find matching catalog entry for English pronunciation practice samples & tips
   const matchedCatalog = useMemo(() => {
     return CATALOG_LESSONS.find(
@@ -418,13 +428,13 @@ function DidacticLessonDetail({
             ))}
           </div>
 
-          {teacherSupportMaterials.length > 0 && (
+          {extraTeacherSupportMaterials.length > 0 && (
             <div className="mt-5 border-t border-[var(--color-hairline)] pt-4">
               <p className="font-[var(--font-mono)] text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-slate-muted)]">
-                Livros &amp; Gabaritos de Apoio do Professor ({teacherSupportMaterials.length})
+                Livros &amp; Gabaritos de Apoio do Professor ({extraTeacherSupportMaterials.length})
               </p>
               <div className="mt-2.5 space-y-2">
-                {teacherSupportMaterials.slice(0, 4).map((item) => (
+                {extraTeacherSupportMaterials.slice(0, 4).map((item) => (
                   <MaterialCardRow key={item.id} item={item} onPreview={setPreviewMaterial} />
                 ))}
               </div>
@@ -505,13 +515,13 @@ function DidacticLessonDetail({
       </section>
 
       {/* Support Books for the Student */}
-      {supportMaterials.length > 0 && (
+      {extraSupportMaterials.length > 0 && (
         <section className="editorial-card rounded-2xl p-6">
           <h3 className="text-lg font-semibold text-[var(--color-ink)]">
-            Livros Originais &amp; Materiais de Apoio da Trilha ({supportMaterials.length})
+            Livros Originais &amp; Materiais de Apoio da Trilha ({extraSupportMaterials.length})
           </h3>
           <div className="mt-3 space-y-2.5">
-            {supportMaterials.map((item) => (
+            {extraSupportMaterials.map((item) => (
               <MaterialCardRow key={item.id} item={item} onPreview={setPreviewMaterial} />
             ))}
           </div>
@@ -566,7 +576,15 @@ function DidacticLessonDetail({
         )}
       </div>
 
-      <MaterialPreviewModal material={previewMaterial} onClose={() => setPreviewMaterial(null)} />
+      <MaterialPreviewModal
+        material={previewMaterial}
+        urlHash={
+          previewMaterial?.id === 'libstu-andreza-livro-4-site-html'
+            ? `#lesson-${lesson.lessonNumber}`
+            : undefined
+        }
+        onClose={() => setPreviewMaterial(null)}
+      />
     </div>
   )
 }

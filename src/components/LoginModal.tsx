@@ -228,7 +228,7 @@ export function LoginModal({
         ) : (
           <form onSubmit={handleTeacherSubmit} className="mt-5 space-y-4">
             <p className="text-xs leading-relaxed text-[var(--color-slate-muted)]">
-              Acesso exclusivo do <strong>Professor Kicko</strong> ao acervo completo (435 aulas) e
+              Acesso exclusivo do <strong>Professor Kicko</strong> ao acervo completo (443 aulas) e
               ao painel de gerenciamento de alunos, logins e senhas.
             </p>
 
