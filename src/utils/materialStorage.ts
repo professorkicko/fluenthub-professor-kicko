@@ -81,8 +81,27 @@ export function formatFileSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+export function resolveMaterialAssetUrl(assetPath: string): string {
+  const base = import.meta.env.BASE_URL || '/'
+  const cleanBase = base.endsWith('/') ? base : `${base}/`
+  return `${cleanBase}${assetPath.replace(/^\/+/, '')}`
+}
+
+export function resolveMaterialShareUrl(material: LessonMaterial): string | null {
+  if (material.externalUrl) return material.externalUrl
+  if (material.storageType === 'bundled-asset' && material.assetPath) {
+    const relativeUrl = resolveMaterialAssetUrl(material.assetPath)
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return `${window.location.origin}${relativeUrl}`
+    }
+    return relativeUrl
+  }
+  return null
+}
+
 export function buildMaterialShareMessage(material: LessonMaterial, studentName?: string): string {
   const greeting = studentName ? `Olá ${studentName}!` : 'Olá!'
+  const shareUrl = resolveMaterialShareUrl(material)
   const lines = [
     `${greeting} Segue o material gráfico da sua aula no FluentHub — Professor Kicko:`,
     '',
@@ -95,8 +114,8 @@ export function buildMaterialShareMessage(material: LessonMaterial, studentName?
   if (material.description) {
     lines.push(`• Detalhes: ${material.description}`)
   }
-  if (material.externalUrl) {
-    lines.push(`• Acessar arquivo/link: ${material.externalUrl}`)
+  if (shareUrl) {
+    lines.push(`• Acessar arquivo/link: ${shareUrl}`)
   } else if (material.fileName) {
     lines.push(`• Arquivo: ${material.fileName} (disponível na aba Materiais da plataforma)`)
   }

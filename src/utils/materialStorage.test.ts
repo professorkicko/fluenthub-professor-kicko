@@ -84,4 +84,26 @@ describe('materialStorage & useMaterials helpers', () => {
     ])
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
+
+  it('includes Amanda Unit 1 & Unit 2 student PDFs and strictly hides Teacher Guides from students', async () => {
+    const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
+    expect(DEFAULT_MATERIALS).toHaveLength(4)
+
+    const amandaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-amanda', [
+      'higher-gastronomy',
+    ])
+    expect(amandaVisible.map((m) => m.id)).toEqual([
+      'mat-amanda-unit1-student',
+      'mat-amanda-unit2-student',
+    ])
+    expect(amandaVisible.some((m) => m.teacherOnly)).toBe(false)
+
+    const andrezaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-andreza', [
+      'english-in-real-life',
+    ])
+    expect(andrezaVisible).toHaveLength(0)
+
+    const msg = buildMaterialShareMessage(DEFAULT_MATERIALS[0], 'Amanda')
+    expect(msg).toContain('Amanda_Unit1_Material_da_Aluna.pdf')
+  })
 })

@@ -268,11 +268,17 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Salvar material/i }))
 
     expect(screen.getByText('Slides Ilustrados — Kitchen Brigade')).toBeInTheDocument()
-    const waLink = screen.getByRole('link', { name: /Enviar no WhatsApp/i })
-    expect(waLink).toHaveAttribute('href', expect.stringContaining('https://wa.me/?text='))
-    expect(waLink).toHaveAttribute('href', expect.stringContaining('Amanda'))
+    // Teacher also sees Amanda's pre-loaded Unit 1 & 2 Student PDFs and Teacher Guides
+    expect(
+      screen.getByText(/Unit 1 · English at the restaurant — Material da Aluna/i),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Unit 1 · Teaching Guide — Guia do Professor/i)).toBeInTheDocument()
 
-    // Logout and login as Amanda -> sees her material (and no upload button)
+    const waLinks = screen.getAllByRole('link', { name: /Enviar no WhatsApp/i })
+    expect(waLinks[0]).toHaveAttribute('href', expect.stringContaining('https://wa.me/?text='))
+    expect(waLinks[0]).toHaveAttribute('href', expect.stringContaining('Amanda'))
+
+    // Logout and login as Amanda -> sees her material + Unit 1 & 2 student PDFs, NEVER Teacher Guides
     await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
     await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
     await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
@@ -282,10 +288,17 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
     expect(screen.getByText('Slides Ilustrados — Kitchen Brigade')).toBeInTheDocument()
     expect(
+      screen.getByText(/Unit 1 · English at the restaurant — Material da Aluna/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Unit 2 · English in the kitchen — Livro da Aluna/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
+    expect(
       screen.queryByRole('button', { name: /Adicionar material gráfico/i }),
     ).not.toBeInTheDocument()
 
-    // Logout and login as Andreza -> must NOT see Amanda's material
+    // Logout and login as Andreza -> must NOT see Amanda's materials or PDFs
     await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
     await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
     await user.type(screen.getByLabelText(/Login do aluno/i), 'andreza')
@@ -294,6 +307,8 @@ describe('FluentHub — Professor Kicko', () => {
 
     await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
     expect(screen.queryByText('Slides Ilustrados — Kitchen Brigade')).not.toBeInTheDocument()
+    expect(screen.queryByText(/English at the restaurant/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
   })
 
   it('lets Teacher lock/block/reactivate students with login enforcement and configure classes & conditions', async () => {
