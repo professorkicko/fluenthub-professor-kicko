@@ -14,6 +14,7 @@
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run typecheck && npm run format:check && npm test && npm run build",
     "import:library": "node scripts/import-gdrive-library.mjs",
+    "generate:audio": "node scripts/generate-lesson-audio.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

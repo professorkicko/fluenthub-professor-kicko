@@ -170,7 +170,7 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
     notes: '4 aulas desenvolvidas (Food & Flavors Lab) com gabaritos e vocabulário.',
     status: 'ativo',
     source: 'preset',
-    assignedTrackIds: ['gastronomia-avancada'],
+    assignedTrackIds: ['food-flavors-advanced'],
     updatedAt: '2026-12-11T00:00:00.000Z',
   },
 ]

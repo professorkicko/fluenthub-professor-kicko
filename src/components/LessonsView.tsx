@@ -11,7 +11,7 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CATALOG_LESSONS, type TeachingLineId } from '../data/catalog'
 import { LESSONS } from '../data/curriculum'
 import { IMPORTED_LIBRARY_LESSONS } from '../data/importedLibrary'
@@ -76,8 +76,16 @@ function LessonDetail({
   const [speechRate, setSpeechRate] = useState<number>(1)
   const [selectedOption, setSelectedOption] = useState<number | null>(null)
   const [speakingId, setSpeakingId] = useState<string | null>(null)
+  const [audioNotice, setAudioNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking()
+    }
+  }, [])
 
   const handleSpeak = (id: string, text: string) => {
+    setAudioNotice(null)
     if (speakingId === id) {
       stopSpeaking()
       setSpeakingId(null)
@@ -86,6 +94,10 @@ function LessonDetail({
     setSpeakingId(id)
     speakEnglish(text, speechRate, {
       onEnd: () => setSpeakingId((current) => (current === id ? null : current)),
+      onNoEnglishVoice: () =>
+        setAudioNotice(
+          'Nenhuma voz em inglês foi encontrada neste navegador. Verifique sua conexão para reproduzir o áudio neural em inglês.',
+        ),
     })
   }
 
@@ -144,6 +156,15 @@ function LessonDetail({
 
             <VoiceSettingsBar speechRate={speechRate} onChangeSpeechRate={setSpeechRate} />
           </div>
+
+          {audioNotice && (
+            <p
+              role="alert"
+              className="rounded-xl bg-[var(--color-terracotta-soft)] px-4 py-2.5 text-xs font-medium text-[var(--color-terracotta-dark)]"
+            >
+              {audioNotice}
+            </p>
+          )}
 
           <div className="space-y-4">
             {lesson.expressions.map((item) => (

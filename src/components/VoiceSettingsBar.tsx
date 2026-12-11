@@ -1,8 +1,10 @@
 import { Sparkles, Volume2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
+  BUNDLED_AUDIO_META,
   type EnglishAccent,
   type EnglishVoiceOption,
+  STUDIO_NEURAL_VOICE_URI,
   getAvailableEnglishVoices,
   getPreferredAccent,
   getPreferredVoiceURI,
@@ -10,6 +12,7 @@ import {
   setPreferredAccent,
   setPreferredVoiceURI,
   speakEnglish,
+  stopSpeaking,
 } from '../utils/speech'
 
 interface VoiceSettingsBarProps {
@@ -23,6 +26,8 @@ export function VoiceSettingsBar({ speechRate, onChangeSpeechRate }: VoiceSettin
   const [voices, setVoices] = useState<EnglishVoiceOption[]>(() =>
     getAvailableEnglishVoices(getPreferredAccent()),
   )
+  const [testingVoice, setTestingVoice] = useState(false)
+  const [noEnglishVoiceWarning, setNoEnglishVoiceWarning] = useState(false)
 
   useEffect(() => {
     if (!isSpeechSupported()) return
@@ -36,35 +41,47 @@ export function VoiceSettingsBar({ speechRate, onChangeSpeechRate }: VoiceSettin
     }
   }, [accent])
 
-  const activeVoice = voices.find((v) => v.voiceURI === selectedVoiceURI) ?? voices[0] ?? null
+  const isUsingStudioNeural = !selectedVoiceURI || selectedVoiceURI === STUDIO_NEURAL_VOICE_URI
+  const studioVoiceLabel = BUNDLED_AUDIO_META.voices[accent]
 
   const handleAccentChange = (nextAccent: EnglishAccent) => {
     setAccent(nextAccent)
     setPreferredAccent(nextAccent)
-    // Reset explicit voice override so the best voice for the new accent takes over
-    setSelectedVoiceURI('')
-    setPreferredVoiceURI('')
+    setNoEnglishVoiceWarning(false)
+    if (!isUsingStudioNeural) {
+      setSelectedVoiceURI(STUDIO_NEURAL_VOICE_URI)
+      setPreferredVoiceURI(STUDIO_NEURAL_VOICE_URI)
+    }
     setVoices(getAvailableEnglishVoices(nextAccent))
   }
 
   const handleVoiceChange = (uri: string) => {
     setSelectedVoiceURI(uri)
     setPreferredVoiceURI(uri)
+    setNoEnglishVoiceWarning(false)
   }
-
-  const [noEnglishVoiceWarning, setNoEnglishVoiceWarning] = useState(false)
 
   const handleTestVoice = () => {
     setNoEnglishVoiceWarning(false)
+    if (testingVoice) {
+      stopSpeaking()
+      setTestingVoice(false)
+      return
+    }
+    setTestingVoice(true)
     speakEnglish('Hello! Welcome to your English practice.', speechRate, {
       accent,
-      voiceURI: selectedVoiceURI || undefined,
-      onNoEnglishVoice: () => setNoEnglishVoiceWarning(true),
+      voiceURI: selectedVoiceURI || STUDIO_NEURAL_VOICE_URI,
+      onEnd: () => setTestingVoice(false),
+      onNoEnglishVoice: () => {
+        setTestingVoice(false)
+        setNoEnglishVoiceWarning(true)
+      },
     })
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         {/* Speed */}
         <div
@@ -126,34 +143,44 @@ export function VoiceSettingsBar({ speechRate, onChangeSpeechRate }: VoiceSettin
           </button>
         </div>
 
-        {/* Natural Voice Picker */}
-        {voices.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
+        {/* Voice Engine Selector + Always-Visible Test Button */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {voices.length > 0 ? (
             <select
               aria-label="Escolher voz em inglês"
-              value={selectedVoiceURI || activeVoice?.voiceURI || ''}
+              value={selectedVoiceURI || STUDIO_NEURAL_VOICE_URI}
               onChange={(event) => handleVoiceChange(event.target.value)}
-              className="max-w-[220px] truncate rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
+              className="max-w-[240px] truncate rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
             >
+              <option value={STUDIO_NEURAL_VOICE_URI}>★ Estúdio Neural ({studioVoiceLabel})</option>
               {voices.map((voice) => (
                 <option key={voice.voiceURI} value={voice.voiceURI}>
                   {voice.quality === 'neural' ? '★ ' : ''}
-                  {voice.name} ({voice.lang})
+                  Navegador: {voice.name} ({voice.lang})
                 </option>
               ))}
             </select>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest-soft)] px-3 py-1.5 text-[11px] font-semibold text-[var(--color-forest)]">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              Áudio Neural · {studioVoiceLabel}
+            </span>
+          )}
 
-            <button
-              type="button"
-              onClick={handleTestVoice}
-              title="Testar voz selecionada"
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
-            >
-              <Volume2 className="h-3 w-3" aria-hidden="true" />
-              Testar
-            </button>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={handleTestVoice}
+            title="Testar áudio em inglês"
+            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+              testingVoice
+                ? 'border-[var(--color-terracotta)] bg-[var(--color-terracotta)] text-white'
+                : 'border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]'
+            }`}
+          >
+            <Volume2 className="h-3 w-3" aria-hidden="true" />
+            {testingVoice ? 'Parar' : 'Testar áudio'}
+          </button>
+        </div>
       </div>
 
       {noEnglishVoiceWarning && (
@@ -162,16 +189,7 @@ export function VoiceSettingsBar({ speechRate, onChangeSpeechRate }: VoiceSettin
           className="rounded-xl bg-[var(--color-terracotta-soft)] px-3 py-2 text-[11px] font-medium text-[var(--color-terracotta-dark)]"
         >
           Nenhuma voz em inglês foi encontrada neste navegador (áudio em português BR bloqueado).
-          Use Google Chrome / Microsoft Edge com voz <strong>English (US)</strong> ativa ou grave a
-          voz real do professor.
-        </p>
-      )}
-
-      {activeVoice && activeVoice.quality === 'standard' && (
-        <p className="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-slate-muted)]">
-          <Sparkles className="h-3 w-3 shrink-0 text-[var(--color-ochre)]" aria-hidden="true" />
-          Dica: para vozes neurais naturais em inglês, use Google Chrome ou Microsoft Edge (ou grave
-          a voz real do professor abaixo).
+          Selecione <strong>Estúdio Neural</strong> acima ou verifique sua conexão.
         </p>
       )}
     </div>

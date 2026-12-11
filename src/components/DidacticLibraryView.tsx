@@ -18,8 +18,9 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CATALOG_LESSONS } from '../data/catalog'
+import { DIDACTIC_LESSON_AUDIO_OVERRIDES } from '../data/didacticAudioSamples'
 import {
   IMPORTED_LIBRARY_LESSONS,
   IMPORTED_LIBRARY_META,
@@ -194,6 +195,13 @@ function DidacticLessonDetail({
   const [previewMaterial, setPreviewMaterial] = useState<LessonMaterial | null>(null)
   const [speechRate, setSpeechRate] = useState(1)
   const [speakingSample, setSpeakingSample] = useState<string | null>(null)
+  const [audioNotice, setAudioNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking()
+    }
+  }, [])
 
   const studentFiles = lesson.studentMaterialIds
     .map((id) => materialsById.get(id))
@@ -218,7 +226,15 @@ function DidacticLessonDetail({
     )
   }, [lesson.code, lesson.trackId, lesson.lessonNumber])
 
+  // Prefer dedicated printed-book audio phrases (e.g., Amanda's 30 units), falling back to catalog
+  const englishSamples = useMemo(() => {
+    const dedicated = DIDACTIC_LESSON_AUDIO_OVERRIDES[lesson.id]
+    if (dedicated && dedicated.length > 0) return dedicated
+    return matchedCatalog?.englishSamples ?? []
+  }, [lesson.id, matchedCatalog])
+
   const handleSpeak = (sample: string) => {
+    setAudioNotice(null)
     if (speakingSample === sample) {
       stopSpeaking()
       setSpeakingSample(null)
@@ -227,6 +243,10 @@ function DidacticLessonDetail({
     setSpeakingSample(sample)
     speakEnglish(sample, speechRate, {
       onEnd: () => setSpeakingSample((curr) => (curr === sample ? null : curr)),
+      onNoEnglishVoice: () =>
+        setAudioNotice(
+          'Nenhuma voz em inglês foi encontrada neste navegador. Verifique sua conexão para reproduzir o áudio neural em inglês.',
+        ),
     })
   }
 
@@ -375,11 +395,11 @@ function DidacticLessonDetail({
         </section>
       )}
 
-      {/* 07 · Pronunciation Practice (100% English-only Audio) */}
-      {matchedCatalog && matchedCatalog.englishSamples.length > 0 && (
+      {/* 07 · Pronunciation Practice (100% English-only Studio Neural Audio) */}
+      {englishSamples.length > 0 && (
         <section className="editorial-card rounded-2xl p-6 sm:p-7">
           <p className="font-[var(--font-mono)] text-xs uppercase tracking-[0.14em] text-[var(--color-forest)]">
-            07 · Pronunciation · Áudio 100% em Inglês
+            07 · Pronunciation · Áudio Neural 100% em Inglês
           </p>
           <h3 className="mt-1 text-xl font-semibold text-[var(--color-ink)]">
             Prática oral da aula
@@ -387,8 +407,16 @@ function DidacticLessonDetail({
           <div className="mt-3">
             <VoiceSettingsBar speechRate={speechRate} onChangeSpeechRate={setSpeechRate} />
           </div>
+          {audioNotice && (
+            <p
+              role="alert"
+              className="mt-3 rounded-xl bg-[var(--color-terracotta-soft)] px-3.5 py-2 text-xs font-medium text-[var(--color-terracotta-dark)]"
+            >
+              {audioNotice}
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
-            {matchedCatalog.englishSamples.map((sample) => {
+            {englishSamples.map((sample) => {
               const active = speakingSample === sample
               return (
                 <button
@@ -407,7 +435,7 @@ function DidacticLessonDetail({
               )
             })}
           </div>
-          {matchedCatalog.reviewTask && (
+          {matchedCatalog?.reviewTask && (
             <p className="mt-4 rounded-xl bg-[var(--color-ivory)] px-4 py-3 text-xs text-[var(--color-ink)]">
               <strong>08 · Homework / Revisão:</strong> {matchedCatalog.reviewTask}
             </p>

@@ -121,7 +121,7 @@ const STUDENT_MAPPING = {
   },
   'gastronomia-avancada': {
     studentId: 'student-gastronomia-avancada',
-    trackId: 'gastronomia-avancada',
+    trackId: 'food-flavors-advanced',
     codePrefix: 'FFA',
     displayName: 'Aluna Avançada',
     referenceLevel: 'B2',

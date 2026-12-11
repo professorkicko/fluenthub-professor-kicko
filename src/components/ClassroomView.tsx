@@ -24,7 +24,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CATALOG_LESSONS, CATALOG_TRACKS } from '../data/catalog'
 import {
   type CreateClassroomGroupInput,
@@ -48,7 +48,7 @@ import {
   isValidHttpUrl,
 } from '../utils/classroom'
 import { downloadLessonMaterial } from '../utils/materialStorage'
-import { speakEnglish } from '../utils/speech'
+import { speakEnglish, stopSpeaking } from '../utils/speech'
 import { MaterialPreviewModal } from './MaterialPreviewModal'
 
 export interface ActiveClassroomTarget {
@@ -103,6 +103,25 @@ function ActiveRoomStudio({
   const [inviteCopied, setInviteCopied] = useState(false)
   const [lessonSearch, setLessonSearch] = useState('')
   const [previewMaterial, setPreviewMaterial] = useState<LessonMaterial | null>(null)
+  const [speakingLessonId, setSpeakingLessonId] = useState<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking()
+    }
+  }, [])
+
+  const handleSpeakRoomLesson = (lessonId: string, sample: string) => {
+    if (speakingLessonId === lessonId) {
+      stopSpeaking()
+      setSpeakingLessonId(null)
+      return
+    }
+    setSpeakingLessonId(lessonId)
+    speakEnglish(sample, 1, {
+      onEnd: () => setSpeakingLessonId((curr) => (curr === lessonId ? null : curr)),
+    })
+  }
 
   const displayName = session.displayName
   const isTeacher = session.role === 'teacher'
@@ -507,11 +526,17 @@ function ActiveRoomStudio({
                         {lesson.englishSamples[0] && (
                           <button
                             type="button"
-                            onClick={() => speakEnglish(lesson.englishSamples[0], 1)}
-                            className="inline-flex items-center gap-1 rounded-full bg-[var(--color-chalk)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+                            onClick={() =>
+                              handleSpeakRoomLesson(lesson.id, lesson.englishSamples[0])
+                            }
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                              speakingLessonId === lesson.id
+                                ? 'bg-[var(--color-terracotta)] text-white'
+                                : 'bg-[var(--color-chalk)] text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]'
+                            }`}
                           >
                             <Volume2 className="h-3 w-3" aria-hidden="true" />
-                            Ouvir
+                            {speakingLessonId === lesson.id ? 'Parar' : 'Ouvir'}
                           </button>
                         )}
                       </div>

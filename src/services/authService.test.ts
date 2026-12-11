@@ -31,7 +31,7 @@ describe('authService', () => {
     const advanced = authenticateStudent('gastronomia', 'avancado2026', DEFAULT_STUDENTS)
     expect(advanced).not.toBeNull()
     expect(advanced?.role).toBe('student')
-    expect(advanced?.assignedTrackIds).toEqual(['gastronomia-avancada'])
+    expect(advanced?.assignedTrackIds).toEqual(['food-flavors-advanced'])
 
     // Reject wrong password or wrong username
     expect(authenticateStudent('amanda', 'wrongpass', DEFAULT_STUDENTS)).toBeNull()
