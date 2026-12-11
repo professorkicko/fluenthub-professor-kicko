@@ -7,9 +7,10 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FLASHCARDS, QUIZ_QUESTIONS } from '../data/curriculum'
-import { speakEnglish } from '../utils/speech'
+import { speakEnglish, stopSpeaking } from '../utils/speech'
+import { VoiceSettingsBar } from './VoiceSettingsBar'
 
 export type PracticeMode = 'quiz' | 'flashcards'
 
@@ -27,6 +28,8 @@ export function PracticeView({
   onQuizComplete,
 }: PracticeViewProps) {
   const [mode, setMode] = useState<PracticeMode>(initialMode)
+  const [speechRate, setSpeechRate] = useState<number>(1)
+  const [speakingId, setSpeakingId] = useState<string | null>(null)
 
   // Quiz state
   const [questionIndex, setQuestionIndex] = useState(0)
@@ -38,6 +41,25 @@ export function PracticeView({
   const [onlyUnmastered, setOnlyUnmastered] = useState(false)
   const [cardIndex, setCardIndex] = useState(0)
   const [isFlipped, setIsFlipped] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking()
+    }
+  }, [])
+
+  const handleSpeak = (id: string, text: string) => {
+    if (!text.trim()) return
+    if (speakingId === id) {
+      stopSpeaking()
+      setSpeakingId(null)
+      return
+    }
+    setSpeakingId(id)
+    speakEnglish(text, speechRate, {
+      onEnd: () => setSpeakingId((curr) => (curr === id ? null : curr)),
+    })
+  }
 
   const currentQuestion = QUIZ_QUESTIONS[questionIndex]
 
@@ -58,6 +80,8 @@ export function PracticeView({
   }
 
   const handleNextQuestion = () => {
+    stopSpeaking()
+    setSpeakingId(null)
     if (questionIndex + 1 < QUIZ_QUESTIONS.length) {
       setQuestionIndex((prev) => prev + 1)
       setSelectedOption(null)
@@ -69,6 +93,8 @@ export function PracticeView({
   }
 
   const handleRestartQuiz = () => {
+    stopSpeaking()
+    setSpeakingId(null)
     setQuestionIndex(0)
     setSelectedOption(null)
     setCorrectCount(0)
@@ -77,6 +103,8 @@ export function PracticeView({
 
   const handleRateFlashcard = (mastered: boolean) => {
     if (!currentCard) return
+    stopSpeaking()
+    setSpeakingId(null)
     onToggleFlashcardMastered(currentCard.id, mastered)
     setIsFlipped(false)
     setCardIndex((prev) => prev + 1)
@@ -257,11 +285,18 @@ export function PracticeView({
                       {currentQuestion.spokenText && (
                         <button
                           type="button"
-                          onClick={() => speakEnglish(currentQuestion.spokenText ?? '', 1)}
+                          onClick={() =>
+                            handleSpeak(
+                              `quiz-${currentQuestion.id}`,
+                              currentQuestion.spokenText ?? '',
+                            )
+                          }
                           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-terracotta)] hover:underline"
                         >
                           <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Ouvir resposta correta
+                          {speakingId === `quiz-${currentQuestion.id}`
+                            ? 'Parar áudio'
+                            : 'Ouvir resposta correta'}
                         </button>
                       )}
                     </div>
@@ -313,6 +348,8 @@ export function PracticeView({
               Dominados: {masteredFlashcardIds.length}/{FLASHCARDS.length}
             </span>
           </div>
+
+          <VoiceSettingsBar speechRate={speechRate} onChangeSpeechRate={setSpeechRate} />
 
           {!currentCard ? (
             <div className="editorial-card rounded-3xl p-10 text-center">
@@ -368,11 +405,15 @@ export function PracticeView({
                   <button
                     id="flashcard-speak-button"
                     type="button"
-                    onClick={() => speakEnglish(currentCard.front, 1)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+                    onClick={() => handleSpeak(`card-${currentCard.id}`, currentCard.front)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      speakingId === `card-${currentCard.id}`
+                        ? 'border-[var(--color-terracotta)] bg-[var(--color-terracotta)] text-white'
+                        : 'border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]'
+                    }`}
                   >
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Ouvir
+                    {speakingId === `card-${currentCard.id}` ? 'Falando...' : 'Ouvir'}
                   </button>
                 </div>
 
@@ -381,9 +422,21 @@ export function PracticeView({
                     <p className="text-lg font-semibold text-[var(--color-ink)]">
                       {currentCard.back}
                     </p>
-                    <p className="text-sm italic text-[var(--color-slate-muted)]">
-                      “{currentCard.example}”
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm italic text-[var(--color-slate-muted)]">
+                        “{currentCard.example}”
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSpeak(`card-ex-${currentCard.id}`, currentCard.example)
+                        }
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-terracotta)] hover:underline"
+                      >
+                        <Volume2 className="h-3 w-3" aria-hidden="true" />
+                        {speakingId === `card-ex-${currentCard.id}` ? 'Parar' : 'Ouvir exemplo'}
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <p className="mt-8 text-sm text-[var(--color-slate-muted)]">

@@ -11,13 +11,24 @@ export type UserRole = 'teacher' | 'student'
 export type NavigationTab =
   'inicio' | 'aulas' | 'pratica' | 'sala' | 'materiais' | 'alunos' | 'progresso'
 
-export type MaterialKind = 'pdf' | 'image' | 'slides' | 'link'
+export type MaterialKind = 'pdf' | 'image' | 'slides' | 'link' | 'html'
+
+export type MaterialCategory =
+  | 'aula-aluno'
+  | 'gramatica'
+  | 'vocabulario'
+  | 'livro-apoio'
+  | 'guia-professor'
+  | 'gabarito'
+  | 'planejamento'
+  | 'geral'
 
 export interface LessonMaterial {
   id: string
   title: string
   description: string
   kind: MaterialKind
+  category?: MaterialCategory
   storageType: 'local-file' | 'external-url' | 'bundled-asset'
   externalUrl?: string
   assetPath?: string
@@ -27,7 +38,10 @@ export interface LessonMaterial {
   studentId?: string
   trackId?: string
   lessonCode?: string
+  lessonNumber?: number
+  unit?: string
   teacherOnly?: boolean
+  sourceStatus?: 'desenvolvida' | 'revisar' | 'programada'
   createdAt: string
 }
 

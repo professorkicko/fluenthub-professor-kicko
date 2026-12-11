@@ -133,7 +133,7 @@ describe('FluentHub — Professor Kicko', () => {
 
     await user.click(screen.getByRole('button', { name: /Importar 1 aluno\(s\)/i }))
     const saved = JSON.parse(window.localStorage.getItem(STUDENTS_STORAGE_KEY) ?? '[]')
-    expect(saved).toHaveLength(11)
+    expect(saved).toHaveLength(12)
     expect(saved[0].username).toBe('pedro')
     expect(saved[0].password).toMatch(/^pedr\d{4}$/)
 
@@ -268,17 +268,23 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Salvar material/i }))
 
     expect(screen.getByText('Slides Ilustrados — Kitchen Brigade')).toBeInTheDocument()
-    // Teacher also sees Amanda's pre-loaded Unit 1 & 2 Student PDFs and Teacher Guides
+    // Filter by Amanda so Teacher sees Amanda's imported student PDFs AND Teacher Guides
+    await user.selectOptions(
+      screen.getByLabelText(/Filtrar materiais por aluno/i),
+      'student-amanda',
+    )
     expect(
-      screen.getByText(/Unit 1 · English at the restaurant — Material da Aluna/i),
+      screen.getByText(/Aula 01 · Hello! I am Amanda\. — Material da Aula \(PDF\)/i),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Unit 1 · Teaching Guide — Guia do Professor/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Aula 01 · Hello! I am Amanda\. — Guia do Professor/i),
+    ).toBeInTheDocument()
 
     const waLinks = screen.getAllByRole('link', { name: /Enviar no WhatsApp/i })
     expect(waLinks[0]).toHaveAttribute('href', expect.stringContaining('https://wa.me/?text='))
     expect(waLinks[0]).toHaveAttribute('href', expect.stringContaining('Amanda'))
 
-    // Logout and login as Amanda -> sees her material + Unit 1 & 2 student PDFs, NEVER Teacher Guides
+    // Logout and login as Amanda -> sees her custom slide + imported student PDFs, NEVER Teacher Guides
     await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
     await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
     await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
@@ -288,17 +294,14 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
     expect(screen.getByText('Slides Ilustrados — Kitchen Brigade')).toBeInTheDocument()
     expect(
-      screen.getByText(/Unit 1 · English at the restaurant — Material da Aluna/i),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/Unit 2 · English in the kitchen — Livro da Aluna/i),
+      screen.getByText(/Aula 01 · Hello! I am Amanda\. — Material da Aula \(PDF\)/i),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /Adicionar material gráfico/i }),
     ).not.toBeInTheDocument()
 
-    // Logout and login as Andreza -> must NOT see Amanda's materials or PDFs
+    // Logout and login as Andreza -> sees her own imported PDFs, NEVER Amanda's materials or Teacher Guides
     await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
     await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
     await user.type(screen.getByLabelText(/Login do aluno/i), 'andreza')
@@ -307,7 +310,10 @@ describe('FluentHub — Professor Kicko', () => {
 
     await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
     expect(screen.queryByText('Slides Ilustrados — Kitchen Brigade')).not.toBeInTheDocument()
-    expect(screen.queryByText(/English at the restaurant/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Hello! I am Amanda\./i)).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/Aula 01 · My life in Florida — Material da Aula \(PDF\)/i),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
   })
 
@@ -371,22 +377,82 @@ describe('FluentHub — Professor Kicko', () => {
     await user.type(screen.getByLabelText(/Senha do aluno/i), 'viagem2026')
     await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
 
-    // 1) Outside class: open CVG-01 lesson and verify her Material da Aluna PDF is attached directly inside the lesson
+    // 1) Outside class: open CVG-01 lesson and verify her imported PDF is attached directly inside the lesson
     await user.click(screen.getAllByRole('button', { name: /Abrir ficha/i })[0])
     expect(
-      screen.getByText(/Lesson 01 · A little about me — Material da Aluna/i),
+      screen.getByText(/Aula 01 · A little about me — Material da Aula \(PDF\)/i),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/English at the restaurant/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Hello! I am Amanda\./i)).not.toBeInTheDocument()
 
     // 2) During class: open Carolina's Live Classroom and switch to the PDFs side tab
     await user.click(screen.getAllByRole('button', { name: /Sala ao Vivo/i })[0])
     await user.click(screen.getAllByRole('button', { name: /Entrar na Sala ao Vivo/i })[0])
     await user.click(screen.getByRole('tab', { name: /PDFs \(8\)/i }))
     expect(
-      screen.getByText(/Lesson 01 · A little about me — Material da Aluna/i),
+      screen.getByText(/Aula 01 · A little about me — Material da Aula \(PDF\)/i),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/English at the restaurant/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Hello! I am Amanda\./i)).not.toBeInTheDocument()
+  })
+
+  it('serves the imported Google Drive Didactic Library with teacher-only answer keys and strict student isolation (Santero)', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Teacher logs in and inspects Biblioteca Didática (125)
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(125\)/i }))
+
+    // Teacher sees planning PDFs and switches to Santero's 12 developed lessons
+    expect(
+      screen.getByText(/Curso Gravado — Planejamento Completo \(120 Aulas/i),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Santero/i }))
+    expect(screen.getByText(/Hello, Santero!/i)).toBeInTheDocument()
+
+    // Teacher opens Santero's Aula 01 and sees BOTH student files (Aula + Gramática) AND Teacher-only Guia + Gabarito
+    await user.click(screen.getAllByRole('button', { name: /Abrir aula completa/i })[0])
+    expect(
+      screen.getByText(/Aula 01 · Hello, Santero! — Material da Aula \(PDF\)/i),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Aula 01 · Hello, Santero! — Gramática da Aula/i)).toBeInTheDocument()
+    expect(screen.getByText(/Aula 01 · Hello, Santero! — Guia do Professor/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Aula 01 · Hello, Santero! — Gabarito de Gramática/i),
+    ).toBeInTheDocument()
+
+    // 2) Logout and log in as Santero -> sees ONLY his 12 lessons, ZERO teacher guides/gabaritos, ZERO other students
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getByRole('button', { name: /Área do Aluno \(Entrar\)/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'santero')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'onroad2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(12\)/i }))
+    expect(
+      screen.getByText(/Suas aulas com material original \(12 desenvolvidas\)/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Planejamento Completo/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Hello! I am Amanda\./i)).not.toBeInTheDocument()
+
+    // Open Santero's Aula 01 as Santero -> sees PDF + Gramática, NEVER Guia do Professor or Gabarito, and earns +30 XP
+    await user.click(screen.getAllByRole('button', { name: /Abrir aula completa/i })[0])
+    expect(
+      screen.getByText(/Aula 01 · Hello, Santero! — Material da Aula \(PDF\)/i),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Aula 01 · Hello, Santero! — Gramática da Aula/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Gabarito de Gramática/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Marcar como concluída \(\+30 XP\)/i }))
+    const santeroStorage = JSON.parse(
+      window.localStorage.getItem(getProgressStorageKey('student-santero')) ?? '{}',
+    )
+    expect(santeroStorage.totalXp).toBe(30)
   })
 })

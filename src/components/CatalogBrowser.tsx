@@ -394,6 +394,11 @@ function CatalogLessonDetail({
         {/* Graphic Materials Attached to this Lesson / Track */}
         <LessonMaterialsCard
           lessonCode={lesson.code}
+          lessonNumber={
+            /^\d+$/.test(lesson.number.trim())
+              ? Number.parseInt(lesson.number.trim(), 10)
+              : undefined
+          }
           lessonTitle={lesson.title}
           trackId={lesson.trackId}
           isTeacher={isTeacher}
@@ -798,11 +803,18 @@ export function CatalogBrowser({
         <div className="grid gap-4 md:grid-cols-2">
           {displayedLessons.map((lesson) => {
             const isCompleted = completedCatalogLessonIds.includes(lesson.id)
-            const matchedMats = getMaterialsForLesson(materials, lesson, {
-              isTeacher,
-              studentId,
-              assignedTrackIds: allowedTrackIds,
-            })
+            const parsedLessonNum = /^\d+$/.test(lesson.number.trim())
+              ? Number.parseInt(lesson.number.trim(), 10)
+              : undefined
+            const matchedMats = getMaterialsForLesson(
+              materials,
+              { code: lesson.code, trackId: lesson.trackId, lessonNumber: parsedLessonNum },
+              {
+                isTeacher,
+                studentId,
+                assignedTrackIds: allowedTrackIds,
+              },
+            )
             const lessonMatCount = matchedMats.exact.length + matchedMats.track.length
 
             return (
