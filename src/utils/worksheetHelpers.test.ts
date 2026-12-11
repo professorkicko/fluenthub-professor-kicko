@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { WorksheetSubmission } from '../types/learning'
 import {
+  buildSmoothSvgPath,
   buildWorksheetWhatsAppUrl,
+  isPointNearStroke,
   makeWorksheetId,
   parseWorksheetPackage,
   serializeWorksheetPackage,
@@ -60,5 +62,31 @@ describe('worksheetHelpers', () => {
     const feedbackUrl = buildWorksheetWhatsAppUrl(sampleSubmission, 'teacher-feedback')
     expect(decodeURIComponent(feedbackUrl)).toContain('10/10')
     expect(decodeURIComponent(feedbackUrl)).toContain('Excelente começo!')
+  })
+
+  it('generates smooth quadratic Bezier SVG paths and hit-tests stylus strokes for erasing', () => {
+    const path = buildSmoothSvgPath([
+      { xPercent: 10, yPercent: 20 },
+      { xPercent: 15, yPercent: 25 },
+      { xPercent: 22, yPercent: 24 },
+    ])
+    expect(path).toContain('M 10.00 20.00')
+    expect(path).toContain('Q 15.00 25.00')
+    expect(path).toContain('L 22.00 24.00')
+
+    const stroke = {
+      id: 'st-1',
+      page: 1,
+      author: 'teacher' as const,
+      kind: 'pen' as const,
+      color: '#c23b22',
+      width: 2.8,
+      points: [
+        { xPercent: 30, yPercent: 40 },
+        { xPercent: 35, yPercent: 42 },
+      ],
+    }
+    expect(isPointNearStroke({ xPercent: 31, yPercent: 40.5 }, stroke)).toBe(true)
+    expect(isPointNearStroke({ xPercent: 75, yPercent: 80 }, stroke)).toBe(false)
   })
 })

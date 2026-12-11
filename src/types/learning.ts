@@ -188,7 +188,9 @@ export interface WorksheetStroke {
   id: string
   page: number
   author: 'student' | 'teacher'
+  kind?: 'pen' | 'highlighter'
   color: string
+  opacity?: number
   width: number
   points: WorksheetStrokePoint[]
 }

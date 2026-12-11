@@ -78,12 +78,17 @@ export async function exportAnnotatedPdf(
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
   const pages = pdfDoc.getPages()
 
-  // 1) Draw freehand strokes per page
+  // 1) Draw freehand pen & highlighter strokes per page
   for (const stroke of submission.strokes) {
     const page = pages[stroke.page - 1]
     if (!page || stroke.points.length < 2) continue
     const { width, height } = page.getSize()
     const color = hexToRgb(stroke.color)
+    const isHighlighter = stroke.kind === 'highlighter'
+    const thickness = isHighlighter
+      ? Math.max(8, stroke.width * 1.1)
+      : Math.max(1.1, stroke.width * 0.72)
+    const opacity = stroke.opacity ?? (isHighlighter ? 0.34 : 0.96)
 
     for (let i = 1; i < stroke.points.length; i += 1) {
       const prev = stroke.points[i - 1]
@@ -97,8 +102,9 @@ export async function exportAnnotatedPdf(
           x: (curr.xPercent / 100) * width,
           y: height - (curr.yPercent / 100) * height,
         },
-        thickness: Math.max(1.2, stroke.width * 0.7),
+        thickness,
         color,
+        opacity,
       })
     }
   }

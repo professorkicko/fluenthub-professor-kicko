@@ -141,3 +141,51 @@ export const WorksheetsContext = createContext<WorksheetsContextValue | null>(nu
 export function useWorksheetsContext(): WorksheetsContextValue | null {
   return useContext(WorksheetsContext)
 }
+
+/**
+ * Converts a sequence of normalized percentage points (0..100) into a silky-smooth
+ * quadratic Bezier SVG path suitable for Apple Pencil / S-Pen cursive handwriting.
+ */
+export function buildSmoothSvgPath(points: { xPercent: number; yPercent: number }[]): string {
+  if (points.length === 0) return ''
+  if (points.length === 1) {
+    const p = points[0]
+    return `M ${p.xPercent.toFixed(2)} ${p.yPercent.toFixed(2)} L ${(p.xPercent + 0.05).toFixed(2)} ${p.yPercent.toFixed(2)}`
+  }
+  if (points.length === 2) {
+    return `M ${points[0].xPercent.toFixed(2)} ${points[0].yPercent.toFixed(2)} L ${points[1].xPercent.toFixed(2)} ${points[1].yPercent.toFixed(2)}`
+  }
+
+  let d = `M ${points[0].xPercent.toFixed(2)} ${points[0].yPercent.toFixed(2)}`
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const curr = points[i]
+    const next = points[i + 1]
+    const midX = (curr.xPercent + next.xPercent) / 2
+    const midY = (curr.yPercent + next.yPercent) / 2
+    d += ` Q ${curr.xPercent.toFixed(2)} ${curr.yPercent.toFixed(2)} ${midX.toFixed(2)} ${midY.toFixed(2)}`
+  }
+  const last = points[points.length - 1]
+  d += ` L ${last.xPercent.toFixed(2)} ${last.yPercent.toFixed(2)}`
+  return d
+}
+
+/**
+ * Hit-tests whether an eraser pointer coordinate (in page %) touches any point or
+ * segment of a stroke so the teacher/student can erase individual pen marks cleanly.
+ */
+export function isPointNearStroke(
+  point: { xPercent: number; yPercent: number },
+  stroke: WorksheetStroke,
+  tolerancePercent = 2.4,
+): boolean {
+  const threshold = Math.max(tolerancePercent, stroke.kind === 'highlighter' ? 3.5 : 2.2)
+  const thresholdSq = threshold * threshold
+  for (const p of stroke.points) {
+    const dx = p.xPercent - point.xPercent
+    const dy = p.yPercent - point.yPercent
+    if (dx * dx + dy * dy <= thresholdSq) {
+      return true
+    }
+  }
+  return false
+}

@@ -4,7 +4,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eraser,
   FileUp,
+  Hand,
+  Highlighter,
   MessageCircle,
   MessageSquarePlus,
   PenTool,
@@ -31,16 +34,37 @@ import type {
 } from '../types/learning'
 import { exportAnnotatedPdf } from '../utils/pdfExport'
 import {
+  buildSmoothSvgPath,
   buildWorksheetWhatsAppUrl,
+  isPointNearStroke,
   serializeWorksheetPackage,
   useWorksheetsContext,
 } from '../utils/worksheetHelpers'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
-type ToolMode = 'text' | 'pen' | 'check' | 'grade'
+type ToolMode = 'text' | 'pen' | 'highlighter' | 'eraser' | 'check' | 'grade'
 
 const QUICK_GRADES = ['10/10', '9/10', 'Excelente', 'Muito bom', 'Revisar']
+
+const PEN_COLORS = [
+  { hex: '#c23b22', label: 'Vermelho (correção)' },
+  { hex: '#15803d', label: 'Verde (acerto)' },
+  { hex: '#1d4ed8', label: 'Azul (exemplo)' },
+  { hex: '#18181b', label: 'Preto' },
+]
+
+const HIGHLIGHTER_COLORS = [
+  { hex: '#facc15', label: 'Marca-texto Amarelo' },
+  { hex: '#4ade80', label: 'Marca-texto Verde' },
+  { hex: '#f472b6', label: 'Marca-texto Rosa' },
+]
+
+const NIB_SIZES = [
+  { label: 'Fina', width: 1.8 },
+  { label: 'Média', width: 2.8 },
+  { label: 'Grossa', width: 4.5 },
+]
 
 function createUid(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -58,6 +82,11 @@ interface PageCanvasItemProps {
   scale: number
   toolMode: ToolMode
   isTeacher: boolean
+  penColor: string
+  penWidth: number
+  highlighterColor: string
+  palmRejection: boolean
+  onDetectStylus: () => void
   annotations: WorksheetTextAnnotation[]
   strokes: WorksheetStroke[]
   selectedAnnotationId: string | null
@@ -66,6 +95,7 @@ interface PageCanvasItemProps {
   onUpdateAnnotation: (id: string, patch: Partial<WorksheetTextAnnotation>) => void
   onDeleteAnnotation: (id: string) => void
   onAddStroke: (stroke: WorksheetStroke) => void
+  onEraseStrokeAt: (page: number, point: WorksheetStrokePoint) => void
 }
 
 function PdfPageOverlay({
@@ -74,6 +104,11 @@ function PdfPageOverlay({
   scale,
   toolMode,
   isTeacher,
+  penColor,
+  penWidth,
+  highlighterColor,
+  palmRejection,
+  onDetectStylus,
   annotations,
   strokes,
   selectedAnnotationId,
@@ -82,6 +117,7 @@ function PdfPageOverlay({
   onUpdateAnnotation,
   onDeleteAnnotation,
   onAddStroke,
+  onEraseStrokeAt,
 }: PageCanvasItemProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const overlayRef = useRef<HTMLDivElement | null>(null)
@@ -90,6 +126,9 @@ function PdfPageOverlay({
     height: Math.round(960 * scale),
   })
   const [activeStrokePoints, setActiveStrokePoints] = useState<WorksheetStrokePoint[] | null>(null)
+  const [activeStrokeWidth, setActiveStrokeWidth] = useState<number>(penWidth)
+  const activePointerIdRef = useRef<number | null>(null)
+  const isErasingRef = useRef<boolean>(false)
 
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return
@@ -138,24 +177,25 @@ function PdfPageOverlay({
     }
   }, [pdfDoc, pageNumber, scale])
 
-  const getRelativePercent = (event: React.MouseEvent | React.PointerEvent) => {
+  const clientToPercent = (clientX: number, clientY: number): WorksheetStrokePoint | null => {
     const el = overlayRef.current
     if (!el) return null
     const rect = el.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return null
-    const xPercent = Math.max(1, Math.min(95, ((event.clientX - rect.left) / rect.width) * 100))
-    const yPercent = Math.max(1, Math.min(96, ((event.clientY - rect.top) / rect.height) * 100))
+    const xPercent = Math.max(0.5, Math.min(99.5, ((clientX - rect.left) / rect.width) * 100))
+    const yPercent = Math.max(0.5, Math.min(99.5, ((clientY - rect.top) / rect.height) * 100))
     return { xPercent, yPercent }
   }
 
+  const isInkTool = toolMode === 'pen' || toolMode === 'highlighter' || toolMode === 'eraser'
+
   const handleSurfaceClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    // Only trigger when clicking directly on the PDF surface (not inside an existing input box)
     if (event.target !== overlayRef.current && event.target !== canvasRef.current) return
-    if (toolMode === 'pen' || toolMode === 'grade') {
+    if (isInkTool || toolMode === 'grade') {
       onSelectAnnotation(null)
       return
     }
-    const coords = getRelativePercent(event)
+    const coords = clientToPercent(event.clientX, event.clientY)
     if (!coords) return
     if (toolMode === 'check') {
       onAddAnnotation(pageNumber, coords.xPercent, coords.yPercent, '✓')
@@ -165,31 +205,120 @@ function PdfPageOverlay({
   }
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (toolMode !== 'pen') return
+    if (!isInkTool) return
     if (event.target !== overlayRef.current && event.target !== canvasRef.current) return
-    const coords = getRelativePercent(event)
+
+    // Auto-enable palm rejection the first time a real tablet stylus (Apple Pencil / S-Pen) touches the page
+    if (event.pointerType === 'pen') {
+      onDetectStylus()
+    }
+
+    // Palm rejection: ignore palm/finger touch when "Somente caneta" is active so fingers scroll smoothly
+    if (palmRejection && event.pointerType === 'touch') {
+      return
+    }
+
+    const coords = clientToPercent(event.clientX, event.clientY)
     if (!coords) return
+
+    // Prevent browser scrolling/selection while writing with stylus
+    if (event.pointerType === 'pen') {
+      event.preventDefault()
+    }
+
+    activePointerIdRef.current = event.pointerId
     event.currentTarget.setPointerCapture?.(event.pointerId)
+
+    // Support S-Pen / Surface Pen eraser end (buttons === 32) or Eraser tool
+    const isStylusEraser = event.pointerType === 'pen' && event.buttons === 32
+    if (toolMode === 'eraser' || isStylusEraser) {
+      isErasingRef.current = true
+      onEraseStrokeAt(pageNumber, coords)
+      return
+    }
+
+    isErasingRef.current = false
+    const pressureFactor =
+      event.pointerType === 'pen' && event.pressure > 0 ? 0.72 + event.pressure * 0.56 : 1
+    const baseWidth = toolMode === 'highlighter' ? 12 : penWidth * pressureFactor
+    setActiveStrokeWidth(baseWidth)
     setActiveStrokePoints([coords])
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (toolMode !== 'pen' || !activeStrokePoints) return
-    const coords = getRelativePercent(event)
-    if (!coords) return
-    setActiveStrokePoints((prev) => (prev ? [...prev, coords] : [coords]))
+    if (activePointerIdRef.current !== event.pointerId) return
+
+    if (isErasingRef.current) {
+      const coords = clientToPercent(event.clientX, event.clientY)
+      if (coords) onEraseStrokeAt(pageNumber, coords)
+      return
+    }
+
+    if (!activeStrokePoints) return
+    if (event.pointerType === 'pen') {
+      event.preventDefault()
+    }
+
+    // Use high-frequency coalesced events on 120Hz iPad Pro / Galaxy Tab for ultra-smooth handwriting
+    const nativeEvt = event.nativeEvent as PointerEvent
+    const rawEvents =
+      typeof nativeEvt.getCoalescedEvents === 'function'
+        ? nativeEvt.getCoalescedEvents()
+        : [nativeEvt]
+
+    const newPoints: WorksheetStrokePoint[] = []
+    for (const ptEvt of rawEvents.length > 0 ? rawEvents : [nativeEvt]) {
+      const pt = clientToPercent(ptEvt.clientX, ptEvt.clientY)
+      if (pt) newPoints.push(pt)
+    }
+
+    if (newPoints.length > 0) {
+      setActiveStrokePoints((prev) => {
+        if (!prev) return newPoints
+        const next = [...prev]
+        for (const pt of newPoints) {
+          const last = next[next.length - 1]
+          const distSq = (pt.xPercent - last.xPercent) ** 2 + (pt.yPercent - last.yPercent) ** 2
+          // Filter micro-jitter (< 0.12% movement) for smoother cursive curves
+          if (distSq >= 0.015) {
+            next.push(pt)
+          }
+        }
+        return next
+      })
+    }
   }
 
-  const handlePointerUp = () => {
-    if (toolMode !== 'pen' || !activeStrokePoints) return
-    if (activeStrokePoints.length >= 2) {
+  const finishPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerIdRef.current !== event.pointerId) return
+    activePointerIdRef.current = null
+
+    if (isErasingRef.current) {
+      isErasingRef.current = false
+      return
+    }
+
+    if (!activeStrokePoints) return
+    if (activeStrokePoints.length >= 1) {
+      const isHighlighter = toolMode === 'highlighter'
       onAddStroke({
         id: createUid('stroke'),
         page: pageNumber,
         author: isTeacher ? 'teacher' : 'student',
-        color: isTeacher ? '#c23b22' : '#1d4ed8',
-        width: 2.5,
-        points: activeStrokePoints,
+        kind: isHighlighter ? 'highlighter' : 'pen',
+        color: isHighlighter ? highlighterColor : penColor,
+        opacity: isHighlighter ? 0.38 : 0.96,
+        width: activeStrokeWidth,
+        points:
+          activeStrokePoints.length === 1
+            ? [
+                activeStrokePoints[0],
+                {
+                  xPercent: activeStrokePoints[0].xPercent + 0.15,
+                  yPercent: activeStrokePoints[0].yPercent + 0.15,
+                },
+              ]
+            : activeStrokePoints,
       })
     }
     setActiveStrokePoints(null)
@@ -198,20 +327,32 @@ function PdfPageOverlay({
   const pageAnnotations = annotations.filter((a) => a.page === pageNumber)
   const pageStrokes = strokes.filter((s) => s.page === pageNumber)
 
+  const activeInkColor = toolMode === 'highlighter' ? highlighterColor : penColor
+  const activeInkOpacity = toolMode === 'highlighter' ? 0.38 : 0.96
+
+  // When palmRejection is ON, let fingers scroll natively (`touch-pan-y`) while stylus captures pen events
+  const touchClass = isInkTool ? (palmRejection ? 'touch-pan-y' : 'touch-none') : ''
+
   return (
     <div className="mx-auto flex flex-col items-center">
-      <div className="mb-1.5 flex w-full items-center justify-between text-[11px] font-medium text-[var(--color-slate-muted)]">
+      <div className="mb-1.5 flex w-full items-center justify-between gap-2 text-[11px] font-medium text-[var(--color-slate-muted)]">
         <span className="font-[var(--font-mono)]">Página {pageNumber}</span>
         <span>
-          {toolMode === 'text'
-            ? isTeacher
-              ? 'Clique em qualquer lugar da página para adicionar comentário do professor'
-              : 'Clique sobre qualquer linha ou exercício para digitar sua resposta'
-            : toolMode === 'pen'
-              ? 'Arraste com o mouse ou dedo para circular, sublinhar ou ligar colunas'
-              : toolMode === 'check'
-                ? 'Clique na opção desejada para marcar ✓'
-                : 'Clique em ✓ ou ✗ nas respostas do aluno para corrigir'}
+          {toolMode === 'pen'
+            ? palmRejection
+              ? 'Modo Caneta (rejeição de palma ativa) — escreva com a caneta e role a página com o dedo'
+              : 'Escreva, circule ou faça correções à mão diretamente sobre o caderno do aluno'
+            : toolMode === 'highlighter'
+              ? 'Passe sobre palavras ou frases para destacar com marca-texto'
+              : toolMode === 'eraser'
+                ? 'Toque ou passe a caneta sobre qualquer traço para apagar'
+                : toolMode === 'text'
+                  ? isTeacher
+                    ? 'Clique em qualquer lugar da página para adicionar comentário digitado'
+                    : 'Clique sobre qualquer linha ou exercício para digitar sua resposta'
+                  : toolMode === 'check'
+                    ? 'Clique na opção desejada para marcar ✓'
+                    : 'Clique em ✓ ou ✗ nas respostas do aluno ou mude para Caneta para corrigir à mão'}
         </span>
       </div>
 
@@ -220,16 +361,19 @@ function PdfPageOverlay({
         onClick={handleSurfaceClick}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerUp={finishPointer}
+        onPointerCancel={finishPointer}
         style={{ width: dimensions.width, height: dimensions.height }}
-        className={`relative select-none overflow-hidden rounded-xl border border-[var(--color-hairline-strong)] bg-white shadow-md ${
+        className={`relative select-none overflow-hidden rounded-xl border border-[var(--color-hairline-strong)] bg-white shadow-md ${touchClass} ${
           toolMode === 'text'
             ? 'cursor-text'
-            : toolMode === 'pen'
-              ? 'cursor-crosshair touch-none'
-              : toolMode === 'check'
-                ? 'cursor-pointer'
-                : 'cursor-default'
+            : toolMode === 'pen' || toolMode === 'highlighter'
+              ? 'cursor-crosshair'
+              : toolMode === 'eraser'
+                ? 'cursor-cell'
+                : toolMode === 'check'
+                  ? 'cursor-pointer'
+                  : 'cursor-default'
         }`}
       >
         {pdfDoc ? (
@@ -244,37 +388,47 @@ function PdfPageOverlay({
               Folha interativa · Página {pageNumber}
             </p>
             <p className="mt-2 max-w-sm text-xs text-[var(--color-slate-muted)]">
-              Clique aqui para posicionar caixas de resposta diretamente sobre o exercício ou use o
-              Caderno de Respostas ao lado.
+              Clique aqui para posicionar caixas de resposta ou use a caneta diretamente sobre o
+              exercício.
             </p>
           </div>
         )}
 
-        {/* Freehand SVG Strokes Layer */}
+        {/* Smooth Quadratic Bezier SVG Strokes Layer (Pen + Translucent Highlighter) */}
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
-          {pageStrokes.map((stroke) => (
-            <polyline
-              key={stroke.id}
+          {pageStrokes.map((stroke) => {
+            const isHighlighter = stroke.kind === 'highlighter'
+            const strokeW = isHighlighter ? stroke.width * 0.22 : stroke.width * 0.14
+            return (
+              <path
+                key={stroke.id}
+                d={buildSmoothSvgPath(stroke.points)}
+                fill="none"
+                stroke={stroke.color}
+                strokeOpacity={stroke.opacity ?? (isHighlighter ? 0.38 : 0.96)}
+                strokeWidth={strokeW}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={isHighlighter ? { mixBlendMode: 'multiply' } : undefined}
+              />
+            )
+          })}
+          {activeStrokePoints && activeStrokePoints.length >= 1 && (
+            <path
+              d={buildSmoothSvgPath(activeStrokePoints)}
               fill="none"
-              stroke={stroke.color}
-              strokeWidth={stroke.width * 0.16}
+              stroke={activeInkColor}
+              strokeOpacity={activeInkOpacity}
+              strokeWidth={
+                toolMode === 'highlighter' ? activeStrokeWidth * 0.22 : activeStrokeWidth * 0.14
+              }
               strokeLinecap="round"
               strokeLinejoin="round"
-              points={stroke.points.map((p) => `${p.xPercent},${p.yPercent}`).join(' ')}
-            />
-          ))}
-          {activeStrokePoints && activeStrokePoints.length >= 2 && (
-            <polyline
-              fill="none"
-              stroke={isTeacher ? '#c23b22' : '#1d4ed8'}
-              strokeWidth={0.42}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              points={activeStrokePoints.map((p) => `${p.xPercent},${p.yPercent}`).join(' ')}
+              style={toolMode === 'highlighter' ? { mixBlendMode: 'multiply' } : undefined}
             />
           )}
         </svg>
@@ -304,7 +458,7 @@ function PdfPageOverlay({
                 event.stopPropagation()
                 onSelectAnnotation(ann.id)
               }}
-              className="absolute z-10 -translate-y-1/2"
+              className={`absolute z-10 -translate-y-1/2 ${isInkTool ? 'pointer-events-none' : ''}`}
             >
               <div
                 className={`group flex flex-col rounded-lg border px-2 py-1 shadow-xs transition-shadow ${boxStyle} ${
@@ -501,7 +655,13 @@ export function InteractivePdfWorkbook({
   const [scale, setScale] = useState<number>(1)
   const [loadingPdf, setLoadingPdf] = useState<boolean>(true)
 
-  const [toolMode, setToolMode] = useState<ToolMode>(isTeacher ? 'grade' : 'text')
+  const [toolMode, setToolMode] = useState<ToolMode>(isTeacher ? 'pen' : 'text')
+  const [penColor, setPenColor] = useState<string>(isTeacher ? '#c23b22' : '#1d4ed8')
+  const [penWidth, setPenWidth] = useState<number>(2.8)
+  const [highlighterColor, setHighlighterColor] = useState<string>('#facc15')
+  const [palmRejection, setPalmRejection] = useState<boolean>(false)
+  const [stylusDetected, setStylusDetected] = useState<boolean>(false)
+
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null)
   const [showSidePanel, setShowSidePanel] = useState<boolean>(true)
   const [exportingPdf, setExportingPdf] = useState<boolean>(false)
@@ -564,6 +724,14 @@ export function InteractivePdfWorkbook({
     window.setTimeout(() => setToastMessage((curr) => (curr === msg ? null : curr)), 3200)
   }, [])
 
+  const handleDetectStylus = useCallback(() => {
+    if (!stylusDetected) {
+      setStylusDetected(true)
+      setPalmRejection(true)
+      showToast('Caneta de tablet detectada! Rejeição de palma ativada automaticamente.')
+    }
+  }, [stylusDetected, showToast])
+
   // Persist draft cleanly whenever annotations, strokes, or notebook change
   const persistDraft = useCallback(
     (
@@ -625,6 +793,20 @@ export function InteractivePdfWorkbook({
     persistDraft(annotations, next, notebookText)
   }
 
+  const handleEraseStrokeAt = (page: number, point: WorksheetStrokePoint) => {
+    const author = isTeacher ? 'teacher' : 'student'
+    const next = strokes.filter((stroke) => {
+      if (stroke.page !== page) return true
+      // Teachers can erase their own strokes; students can only erase their own strokes
+      if (!isTeacher && stroke.author !== author) return true
+      return !isPointNearStroke(point, stroke)
+    })
+    if (next.length !== strokes.length) {
+      setStrokes(next)
+      persistDraft(annotations, next, notebookText)
+    }
+  }
+
   const handleUndoStroke = () => {
     const author = isTeacher ? 'teacher' : 'student'
     const lastIdx = [...strokes].reverse().findIndex((s) => s.author === author)
@@ -633,6 +815,16 @@ export function InteractivePdfWorkbook({
     const next = strokes.filter((_, idx) => idx !== removeAt)
     setStrokes(next)
     persistDraft(annotations, next, notebookText)
+  }
+
+  const handleClearPageStrokes = () => {
+    const author = isTeacher ? 'teacher' : 'student'
+    const next = strokes.filter((s) => !(s.page === currentPage && s.author === author))
+    if (next.length !== strokes.length) {
+      setStrokes(next)
+      persistDraft(annotations, next, notebookText)
+      showToast(`Seus traços da página ${currentPage} foram limpos.`)
+    }
   }
 
   const handleNotebookChange = (nextText: string) => {
@@ -751,6 +943,9 @@ export function InteractivePdfWorkbook({
 
   const currentStatus = existingSubmission?.status ?? 'rascunho'
   const studentAnswersList = annotations.filter((a) => a.author === 'student')
+  const ownPageStrokeCount = strokes.filter(
+    (s) => s.page === currentPage && s.author === (isTeacher ? 'teacher' : 'student'),
+  ).length
 
   const latestSnapshot: WorksheetSubmission = {
     id: `${targetStudentId}::${material.id}`,
@@ -770,12 +965,51 @@ export function InteractivePdfWorkbook({
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* Interactive Workbook Toolbar */}
+      {/* Row 1: Primary Interactive Workbook Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-chalk)] px-4 py-2.5">
-        {/* Left: Mode / Drawing Tools */}
+        {/* Left: Mode / Stylus Tools */}
         <div className="flex flex-wrap items-center gap-1.5">
           {isTeacher ? (
             <>
+              <button
+                id="pdf-tool-pen"
+                type="button"
+                onClick={() => setToolMode('pen')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  toolMode === 'pen'
+                    ? 'bg-[#c23b22] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-ink)]'
+                }`}
+              >
+                <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                Caneta Tablet
+              </button>
+              <button
+                id="pdf-tool-highlighter"
+                type="button"
+                onClick={() => setToolMode('highlighter')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  toolMode === 'highlighter'
+                    ? 'bg-[#ca8a04] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-ink)]'
+                }`}
+              >
+                <Highlighter className="h-3.5 w-3.5" aria-hidden="true" />
+                Marca-texto
+              </button>
+              <button
+                id="pdf-tool-eraser"
+                type="button"
+                onClick={() => setToolMode('eraser')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  toolMode === 'eraser'
+                    ? 'bg-[var(--color-ink)] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-ink)]'
+                }`}
+              >
+                <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
+                Borracha
+              </button>
               <button
                 id="pdf-tool-grade"
                 type="button"
@@ -800,20 +1034,7 @@ export function InteractivePdfWorkbook({
                 }`}
               >
                 <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                Comentário Prof.
-              </button>
-              <button
-                id="pdf-tool-pen"
-                type="button"
-                onClick={() => setToolMode('pen')}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  toolMode === 'pen'
-                    ? 'bg-[#c23b22] text-white'
-                    : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-ink)]'
-                }`}
-              >
-                <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                Caneta Vermelha
+                Texto Prof.
               </button>
             </>
           ) : (
@@ -842,7 +1063,33 @@ export function InteractivePdfWorkbook({
                 }`}
               >
                 <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                Caneta / Circular
+                Caneta
+              </button>
+              <button
+                id="pdf-tool-highlighter"
+                type="button"
+                onClick={() => setToolMode('highlighter')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  toolMode === 'highlighter'
+                    ? 'bg-[#ca8a04] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-ink)]'
+                }`}
+              >
+                <Highlighter className="h-3.5 w-3.5" aria-hidden="true" />
+                Marca-texto
+              </button>
+              <button
+                id="pdf-tool-eraser"
+                type="button"
+                onClick={() => setToolMode('eraser')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  toolMode === 'eraser'
+                    ? 'bg-[var(--color-ink)] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-ink)]'
+                }`}
+              >
+                <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
+                Borracha
               </button>
               <button
                 id="pdf-tool-check"
@@ -858,18 +1105,6 @@ export function InteractivePdfWorkbook({
                 Marcar ✓
               </button>
             </>
-          )}
-
-          {strokes.some((s) => s.author === (isTeacher ? 'teacher' : 'student')) && (
-            <button
-              type="button"
-              onClick={handleUndoStroke}
-              title="Desfazer último traço"
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
-            >
-              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Desfazer
-            </button>
           )}
         </div>
 
@@ -946,14 +1181,134 @@ export function InteractivePdfWorkbook({
             onClick={() => setShowSidePanel((prev) => !prev)}
             className="rounded-full bg-[var(--color-ink)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-ink-soft)]"
           >
-            {showSidePanel
-              ? 'Ocultar painel'
-              : isTeacher
-                ? 'Painel de Correção'
-                : 'Caderno & Enviar'}
+            {showSidePanel ? 'Tela cheia' : isTeacher ? 'Painel de Correção' : 'Caderno & Enviar'}
           </button>
         </div>
       </div>
+
+      {/* Row 2: Stylus Ink Palette, Nib Size, Palm Rejection & Undo/Clear (visible when using Pen, Highlighter, or Eraser) */}
+      {(toolMode === 'pen' || toolMode === 'highlighter' || toolMode === 'eraser') && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-ivory)]/80 px-4 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            {toolMode === 'pen' && (
+              <>
+                <div className="flex items-center gap-1.5" role="group" aria-label="Cor da caneta">
+                  <span className="text-[11px] font-semibold text-[var(--color-slate-muted)]">
+                    Tinta:
+                  </span>
+                  {PEN_COLORS.map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      title={c.label}
+                      aria-label={c.label}
+                      aria-pressed={penColor === c.hex}
+                      onClick={() => setPenColor(c.hex)}
+                      style={{ backgroundColor: c.hex }}
+                      className={`h-5 w-5 rounded-full border-2 transition-transform ${
+                        penColor === c.hex
+                          ? 'scale-115 border-[var(--color-ink)] ring-2 ring-[var(--color-terracotta)]/40'
+                          : 'border-white shadow-xs'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <div
+                  className="flex items-center gap-1"
+                  role="group"
+                  aria-label="Espessura da ponta"
+                >
+                  <span className="text-[11px] font-semibold text-[var(--color-slate-muted)]">
+                    Ponta:
+                  </span>
+                  {NIB_SIZES.map((nib) => (
+                    <button
+                      key={nib.label}
+                      type="button"
+                      onClick={() => setPenWidth(nib.width)}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        penWidth === nib.width
+                          ? 'bg-[var(--color-ink)] text-white'
+                          : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-ink)]'
+                      }`}
+                    >
+                      {nib.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {toolMode === 'highlighter' && (
+              <div
+                className="flex items-center gap-1.5"
+                role="group"
+                aria-label="Cor do marca-texto"
+              >
+                <span className="text-[11px] font-semibold text-[var(--color-slate-muted)]">
+                  Marca-texto:
+                </span>
+                {HIGHLIGHTER_COLORS.map((c) => (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    title={c.label}
+                    aria-label={c.label}
+                    aria-pressed={highlighterColor === c.hex}
+                    onClick={() => setHighlighterColor(c.hex)}
+                    style={{ backgroundColor: c.hex }}
+                    className={`h-5 w-5 rounded-full border-2 transition-transform ${
+                      highlighterColor === c.hex
+                        ? 'scale-115 border-[var(--color-ink)]'
+                        : 'border-white shadow-xs'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Tablet Palm Rejection Toggle (Apple Pencil / S-Pen) */}
+            <button
+              id="pdf-palm-rejection-toggle"
+              type="button"
+              aria-pressed={palmRejection}
+              onClick={() => setPalmRejection((prev) => !prev)}
+              title="Quando ativado no tablet, apenas a caneta (Apple Pencil / S-Pen) escreve e você pode apoiar a palma e rolar com o dedo."
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                palmRejection
+                  ? 'border-[var(--color-forest)] bg-[var(--color-forest-soft)] text-[var(--color-forest)]'
+                  : 'border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              <Hand className="h-3.5 w-3.5" aria-hidden="true" />
+              {palmRejection ? 'Somente caneta (Palma bloqueada)' : 'Rejeitar palma (Tablet)'}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!strokes.some((s) => s.author === (isTeacher ? 'teacher' : 'student'))}
+              onClick={handleUndoStroke}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)] disabled:opacity-40"
+            >
+              <Undo2 className="h-3 w-3" aria-hidden="true" />
+              Desfazer
+            </button>
+            {ownPageStrokeCount > 0 && (
+              <button
+                type="button"
+                onClick={handleClearPageStrokes}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[#c23b22] hover:bg-[#fff3f0]"
+              >
+                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                Limpar pág. ({ownPageStrokeCount})
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {toastMessage && (
         <div
@@ -979,6 +1334,11 @@ export function InteractivePdfWorkbook({
               scale={scale}
               toolMode={toolMode}
               isTeacher={isTeacher}
+              penColor={penColor}
+              penWidth={penWidth}
+              highlighterColor={highlighterColor}
+              palmRejection={palmRejection}
+              onDetectStylus={handleDetectStylus}
               annotations={annotations}
               strokes={strokes}
               selectedAnnotationId={selectedAnnotationId}
@@ -987,6 +1347,7 @@ export function InteractivePdfWorkbook({
               onUpdateAnnotation={handleUpdateAnnotation}
               onDeleteAnnotation={handleDeleteAnnotation}
               onAddStroke={handleAddStroke}
+              onEraseStrokeAt={handleEraseStrokeAt}
             />
           )}
         </div>
@@ -1090,7 +1451,7 @@ export function InteractivePdfWorkbook({
               {studentAnswersList.length === 0 ? (
                 <p className="mt-2 rounded-xl border border-dashed border-[var(--color-hairline-strong)] p-3 text-xs leading-relaxed text-[var(--color-slate-muted)]">
                   {isTeacher
-                    ? `${targetStudentName} ainda não digitou respostas sobre este PDF.`
+                    ? `${targetStudentName} ainda não digitou respostas sobre este PDF (você já pode corrigir à mão com a Caneta Tablet acima!).`
                     : 'Clique sobre qualquer linha do PDF à esquerda ou no botão "Nova resposta" acima para digitar sua resposta.'}
                 </p>
               ) : (
