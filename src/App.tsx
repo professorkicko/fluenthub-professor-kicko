@@ -15,6 +15,7 @@ import { useClassrooms } from './hooks/useClassrooms'
 import { useMaterials } from './hooks/useMaterials'
 import { useStudentProgress } from './hooks/useStudentProgress'
 import { useBookingConfig, useStudents } from './hooks/useStudents'
+import { WorksheetsProvider } from './hooks/useWorksheets'
 import { loadSession, saveSession } from './services/authService'
 import type {
   AuthSession,
@@ -231,153 +232,155 @@ export function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <Navbar
-        activeTab={activeTab}
-        session={session}
-        onNavigate={handleNavigate}
-        onOpenBooking={() => handleOpenBooking()}
-        onOpenLogin={handleOpenLogin}
-        onLogout={handleLogout}
-        totalXp={progress.totalXp}
-        completedCount={progress.completedLessonIds.length}
-      />
+    <WorksheetsProvider session={session} students={students}>
+      <div className="flex min-h-screen flex-col">
+        <Navbar
+          activeTab={activeTab}
+          session={session}
+          onNavigate={handleNavigate}
+          onOpenBooking={() => handleOpenBooking()}
+          onOpenLogin={handleOpenLogin}
+          onLogout={handleLogout}
+          totalXp={progress.totalXp}
+          completedCount={progress.completedLessonIds.length}
+        />
 
-      <main className="flex-1">
-        {activeTab === 'inicio' && (
-          <LandingView
-            session={session}
-            completedLessonIds={progress.completedLessonIds}
-            onNavigate={handleNavigate}
-            onOpenLesson={handleOpenLesson}
-            onOpenCatalog={handleOpenCatalog}
-            onStartQuiz={handleStartQuiz}
-            onOpenBooking={() => handleOpenBooking()}
-            onOpenLogin={handleOpenLogin}
-          />
-        )}
+        <main className="flex-1">
+          {activeTab === 'inicio' && (
+            <LandingView
+              session={session}
+              completedLessonIds={progress.completedLessonIds}
+              onNavigate={handleNavigate}
+              onOpenLesson={handleOpenLesson}
+              onOpenCatalog={handleOpenCatalog}
+              onStartQuiz={handleStartQuiz}
+              onOpenBooking={() => handleOpenBooking()}
+              onOpenLogin={handleOpenLogin}
+            />
+          )}
 
-        {activeTab === 'aulas' && (
-          <LessonsView
-            key={lessonsViewKey}
-            selectedLessonId={selectedLessonId}
-            userRole={userRole}
-            initialMode={lessonsMode}
-            initialLineFilter={catalogLineFilter}
-            studentId={session?.role === 'student' ? session.studentId : undefined}
-            allowedTrackIds={activeAllowedTracks}
-            studentDisplayName={session?.role === 'student' ? session.displayName : undefined}
-            students={students}
-            materials={materials}
-            completedLessonIds={progress.completedLessonIds}
-            completedCatalogLessonIds={progress.completedCatalogLessonIds}
-            onSelectLesson={setSelectedLessonId}
-            onToggleLessonComplete={toggleLessonComplete}
-            onToggleCatalogLessonComplete={toggleCatalogLessonComplete}
-            onScheduleLesson={(draft) => handleOpenBooking(draft)}
-            onAddMaterial={addMaterial}
-            onRemoveMaterial={removeMaterial}
-            onRequireLogin={handleOpenLogin}
-          />
-        )}
+          {activeTab === 'aulas' && (
+            <LessonsView
+              key={lessonsViewKey}
+              selectedLessonId={selectedLessonId}
+              userRole={userRole}
+              initialMode={lessonsMode}
+              initialLineFilter={catalogLineFilter}
+              studentId={session?.role === 'student' ? session.studentId : undefined}
+              allowedTrackIds={activeAllowedTracks}
+              studentDisplayName={session?.role === 'student' ? session.displayName : undefined}
+              students={students}
+              materials={materials}
+              completedLessonIds={progress.completedLessonIds}
+              completedCatalogLessonIds={progress.completedCatalogLessonIds}
+              onSelectLesson={setSelectedLessonId}
+              onToggleLessonComplete={toggleLessonComplete}
+              onToggleCatalogLessonComplete={toggleCatalogLessonComplete}
+              onScheduleLesson={(draft) => handleOpenBooking(draft)}
+              onAddMaterial={addMaterial}
+              onRemoveMaterial={removeMaterial}
+              onRequireLogin={handleOpenLogin}
+            />
+          )}
 
-        {activeTab === 'pratica' && (
-          <PracticeView
-            key={practiceMode}
-            initialMode={practiceMode}
-            masteredFlashcardIds={progress.masteredFlashcardIds}
-            onToggleFlashcardMastered={toggleFlashcardMastered}
-            onQuizComplete={recordQuizResult}
-          />
-        )}
+          {activeTab === 'pratica' && (
+            <PracticeView
+              key={practiceMode}
+              initialMode={practiceMode}
+              masteredFlashcardIds={progress.masteredFlashcardIds}
+              onToggleFlashcardMastered={toggleFlashcardMastered}
+              onQuizComplete={recordQuizResult}
+            />
+          )}
 
-        {activeTab === 'sala' && (
-          <ClassroomView
-            key={classroomViewKey}
-            session={session}
-            students={students}
-            groups={groups}
-            materials={materials}
-            activeStudentTracks={activeAllowedTracks}
-            initialRoomTarget={initialClassroomTarget}
-            onRequireLogin={handleOpenLogin}
-            onAddGroup={addGroup}
-            onRemoveGroup={removeGroup}
-            onUpdateStudentMeetingUrl={(studentId, url) =>
-              updateStudent(studentId, { customMeetingUrl: url })
-            }
-          />
-        )}
+          {activeTab === 'sala' && (
+            <ClassroomView
+              key={classroomViewKey}
+              session={session}
+              students={students}
+              groups={groups}
+              materials={materials}
+              activeStudentTracks={activeAllowedTracks}
+              initialRoomTarget={initialClassroomTarget}
+              onRequireLogin={handleOpenLogin}
+              onAddGroup={addGroup}
+              onRemoveGroup={removeGroup}
+              onUpdateStudentMeetingUrl={(studentId, url) =>
+                updateStudent(studentId, { customMeetingUrl: url })
+              }
+            />
+          )}
 
-        {activeTab === 'materiais' && (
-          <MaterialsView
-            session={session}
-            students={students}
-            materials={materials}
-            activeStudentTracks={activeAllowedTracks}
-            onAddMaterial={addMaterial}
-            onRemoveMaterial={removeMaterial}
-            onRequireLogin={handleOpenLogin}
-          />
-        )}
+          {activeTab === 'materiais' && (
+            <MaterialsView
+              session={session}
+              students={students}
+              materials={materials}
+              activeStudentTracks={activeAllowedTracks}
+              onAddMaterial={addMaterial}
+              onRemoveMaterial={removeMaterial}
+              onRequireLogin={handleOpenLogin}
+            />
+          )}
 
-        {activeTab === 'alunos' && (
-          <StudentsView
-            isTeacher={session?.role === 'teacher'}
-            students={students}
-            groups={groups}
-            onRequireTeacherLogin={() => handleOpenLogin('teacher')}
-            onAddStudent={addStudent}
-            onUpdateStudent={updateStudent}
-            onRemoveStudent={removeStudent}
-            onRegeneratePassword={regeneratePassword}
-            onImportStudents={importStudents}
-            onScheduleForStudent={(draft) => handleOpenBooking(draft)}
-            onOpenLiveRoom={handleOpenStudentLiveRoom}
-            onAddGroup={addGroup}
-            onUpdateGroup={updateGroup}
-            onRemoveGroup={removeGroup}
-            onOpenGroupLiveRoom={handleOpenGroupLiveRoom}
-          />
-        )}
+          {activeTab === 'alunos' && (
+            <StudentsView
+              isTeacher={session?.role === 'teacher'}
+              students={students}
+              groups={groups}
+              onRequireTeacherLogin={() => handleOpenLogin('teacher')}
+              onAddStudent={addStudent}
+              onUpdateStudent={updateStudent}
+              onRemoveStudent={removeStudent}
+              onRegeneratePassword={regeneratePassword}
+              onImportStudents={importStudents}
+              onScheduleForStudent={(draft) => handleOpenBooking(draft)}
+              onOpenLiveRoom={handleOpenStudentLiveRoom}
+              onAddGroup={addGroup}
+              onUpdateGroup={updateGroup}
+              onRemoveGroup={removeGroup}
+              onOpenGroupLiveRoom={handleOpenGroupLiveRoom}
+            />
+          )}
 
-        {activeTab === 'progresso' && (
-          <ProgressView
-            progress={progress}
-            readiness={readiness}
-            onToggleStudyDay={toggleStudyDay}
-            onOpenLesson={handleOpenLesson}
-            onGoToPractice={handleStartQuiz}
-            onResetProgress={resetProgress}
-          />
-        )}
-      </main>
+          {activeTab === 'progresso' && (
+            <ProgressView
+              progress={progress}
+              readiness={readiness}
+              onToggleStudyDay={toggleStudyDay}
+              onOpenLesson={handleOpenLesson}
+              onGoToPractice={handleStartQuiz}
+              onResetProgress={resetProgress}
+            />
+          )}
+        </main>
 
-      <Footer
-        session={session}
-        onNavigate={handleNavigate}
-        onOpenBooking={() => handleOpenBooking()}
-        onOpenLogin={handleOpenLogin}
-      />
+        <Footer
+          session={session}
+          onNavigate={handleNavigate}
+          onOpenBooking={() => handleOpenBooking()}
+          onOpenLogin={handleOpenLogin}
+        />
 
-      <BookingModal
-        key={`booking-${bookingSessionId}`}
-        isOpen={bookingModalOpen}
-        initialDraft={bookingDraft}
-        config={bookingConfig}
-        onUpdateConfig={updateBookingConfig}
-        onClose={() => setBookingModalOpen(false)}
-      />
+        <BookingModal
+          key={`booking-${bookingSessionId}`}
+          isOpen={bookingModalOpen}
+          initialDraft={bookingDraft}
+          config={bookingConfig}
+          onUpdateConfig={updateBookingConfig}
+          onClose={() => setBookingModalOpen(false)}
+        />
 
-      <LoginModal
-        key={`login-${loginModalKey}`}
-        isOpen={loginModalOpen}
-        initialRole={loginInitialRole}
-        students={students}
-        onAuthenticated={handleAuthenticated}
-        onClose={() => setLoginModalOpen(false)}
-      />
-    </div>
+        <LoginModal
+          key={`login-${loginModalKey}`}
+          isOpen={loginModalOpen}
+          initialRole={loginInitialRole}
+          students={students}
+          onAuthenticated={handleAuthenticated}
+          onClose={() => setLoginModalOpen(false)}
+        />
+      </div>
+    </WorksheetsProvider>
   )
 }
 

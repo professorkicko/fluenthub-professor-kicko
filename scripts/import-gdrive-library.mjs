@@ -52,6 +52,11 @@ export const GDRIVE_SOURCE_FILES = {
     label: 'Catálogo e planejamento pedagógico',
     folder: 'catalog',
   },
+  andrezaBook4: {
+    id: '14rQlKTejSMYDGqXeRNgFA7ZO9PwBkl-_',
+    label: 'Andreza — Livro 4 (Aulas 25 a 32)',
+    folder: 'andreza_livro_4',
+  },
 }
 
 const STUDENT_MAPPING = {
@@ -61,8 +66,9 @@ const STUDENT_MAPPING = {
     codePrefix: 'IRL',
     displayName: 'Andreza',
     referenceLevel: 'B1',
-    nextLessonLabel: 'Aula 25',
-    pendingSummary: '24 aulas completas (Livros 1 a 3); sequência a partir da aula 25.',
+    nextLessonLabel: 'Aula 33',
+    pendingSummary:
+      '32 aulas completas (Livros 1 a 4 — Aulas 1 a 32); sequência a partir da aula 33 (Livro 5).',
   },
   amanda: {
     studentId: 'student-amanda',
@@ -694,6 +700,223 @@ async function main() {
 
   // Append planning PDFs (teacher-only)
   importedMaterials.push(...planningMaterials)
+
+  // Preserve supplemental Google Drive books (e.g., Andreza Book 4 — Lessons 25 to 32) idempotently
+  const book4StudentDir = path.join(REPO_ROOT, 'public', 'library', 'alunos', 'andreza', 'livro-4')
+  const book4TeacherDir = path.join(
+    REPO_ROOT,
+    'public',
+    'library',
+    'professor',
+    'andreza',
+    'livro-4',
+  )
+  if (fs.existsSync(book4StudentDir) && fs.existsSync(book4TeacherDir)) {
+    const book4Materials = [
+      {
+        id: 'libstu-andreza-livro-4-aluna-pdf',
+        title: 'Andreza · Livro 4 (Aulas 25–32) — Speak with Confidence (Aluna · PDF)',
+        description:
+          'Livro completo da aluna (Aulas 25 a 32 · 26 páginas) com diálogos, leituras, exercícios, missões reais e tarefas.',
+        kind: 'pdf',
+        category: 'aula-aluno',
+        storageType: 'bundled-asset',
+        assetPath: 'library/alunos/andreza/livro-4/Andreza_Livro_4_Aluna.pdf',
+        fileName: 'Andreza_Livro_4_Aluna.pdf',
+        fileSizeBytes: fs.statSync(path.join(book4StudentDir, 'Andreza_Livro_4_Aluna.pdf')).size,
+        mimeType: 'application/pdf',
+        studentId: 'student-andreza',
+        trackId: 'english-in-real-life',
+        lessonCode: 'IRL-25–32',
+        unit: 'Livro 4',
+        teacherOnly: false,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-11T00:00:00.000Z',
+      },
+      {
+        id: 'libstu-andreza-livro-4-site-html',
+        title: 'Andreza · Livro 4 (Aulas 25–32) — Caderno Interativo de Exercícios (HTML)',
+        description:
+          'Versão interativa em HTML do Livro 4 com navegação por aula (#25–32), leituras, exercícios de completar/corrigir, vocabulário e campos para digitar respostas.',
+        kind: 'html',
+        category: 'aula-aluno',
+        storageType: 'bundled-asset',
+        assetPath: 'library/alunos/andreza/livro-4/Andreza_Livro_4_Site.html',
+        fileName: 'Andreza_Livro_4_Site.html',
+        fileSizeBytes: fs.statSync(path.join(book4StudentDir, 'Andreza_Livro_4_Site.html')).size,
+        mimeType: 'text/html',
+        studentId: 'student-andreza',
+        trackId: 'english-in-real-life',
+        lessonCode: 'IRL-25–32',
+        unit: 'Livro 4',
+        teacherOnly: false,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-11T00:00:00.000Z',
+      },
+      {
+        id: 'libstu-andreza-livro-4-gramatica-pdf',
+        title: 'Andreza · Livro 4 (Aulas 25–32) — Grammar in Action (Gramática · PDF)',
+        description:
+          'Caderno de gramática da aluna (Aulas 25 a 32 · 18 páginas) com regras, modelos, exercícios de transferência e prática oral.',
+        kind: 'pdf',
+        category: 'gramatica',
+        storageType: 'bundled-asset',
+        assetPath: 'library/alunos/andreza/livro-4/Andreza_Livro_4_Gramatica.pdf',
+        fileName: 'Andreza_Livro_4_Gramatica.pdf',
+        fileSizeBytes: fs.statSync(path.join(book4StudentDir, 'Andreza_Livro_4_Gramatica.pdf'))
+          .size,
+        mimeType: 'application/pdf',
+        studentId: 'student-andreza',
+        trackId: 'english-in-real-life',
+        lessonCode: 'IRL-25–32',
+        unit: 'Livro 4',
+        teacherOnly: false,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-11T00:00:00.000Z',
+      },
+      {
+        id: 'libstu-andreza-livro-4-vocabulario-pdf',
+        title: 'Andreza · Livro 4 (Aulas 25–32) — Words that Work (Vocabulário · PDF)',
+        description:
+          'Caderno de vocabulário da aluna (Aulas 25 a 32 · 10 páginas) com bancos de expressões, traduções e prática ativa.',
+        kind: 'pdf',
+        category: 'vocabulario',
+        storageType: 'bundled-asset',
+        assetPath: 'library/alunos/andreza/livro-4/Andreza_Livro_4_Vocabulario.pdf',
+        fileName: 'Andreza_Livro_4_Vocabulario.pdf',
+        fileSizeBytes: fs.statSync(path.join(book4StudentDir, 'Andreza_Livro_4_Vocabulario.pdf'))
+          .size,
+        mimeType: 'application/pdf',
+        studentId: 'student-andreza',
+        trackId: 'english-in-real-life',
+        lessonCode: 'IRL-25–32',
+        unit: 'Livro 4',
+        teacherOnly: false,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-11T00:00:00.000Z',
+      },
+      {
+        id: 'libprof-andreza-livro-4-professor-pdf',
+        title:
+          'Andreza · Livro 4 (Aulas 25–32) — Teach for Fluency (Guia do Professor & Gabaritos)',
+        description:
+          'Uso exclusivo do professor · Roteiros de 60 min, scripts de escuta, gabaritos completos, rubrica de avaliação e checkpoint final (19 páginas).',
+        kind: 'pdf',
+        category: 'guia-professor',
+        storageType: 'bundled-asset',
+        assetPath: 'library/professor/andreza/livro-4/Andreza_Livro_4_Professor.pdf',
+        fileName: 'Andreza_Livro_4_Professor.pdf',
+        fileSizeBytes: fs.statSync(path.join(book4TeacherDir, 'Andreza_Livro_4_Professor.pdf'))
+          .size,
+        mimeType: 'application/pdf',
+        studentId: 'student-andreza',
+        trackId: 'english-in-real-life',
+        lessonCode: 'IRL-25–32-PROF',
+        unit: 'Livro 4',
+        teacherOnly: true,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-11T00:00:00.000Z',
+      },
+    ]
+
+    const existingMatIds = new Set(importedMaterials.map((m) => m.id))
+    for (const mat of book4Materials) {
+      if (!existingMatIds.has(mat.id)) {
+        importedMaterials.push(mat)
+        existingMatIds.add(mat.id)
+      }
+    }
+
+    const andrezaSupport = supportBySlug.get('andreza')
+    if (andrezaSupport) {
+      for (const id of [
+        'libstu-andreza-livro-4-aluna-pdf',
+        'libstu-andreza-livro-4-gramatica-pdf',
+        'libstu-andreza-livro-4-vocabulario-pdf',
+        'libstu-andreza-livro-4-site-html',
+      ]) {
+        if (!andrezaSupport.studentIds.includes(id)) andrezaSupport.studentIds.push(id)
+      }
+      if (!andrezaSupport.teacherIds.includes('libprof-andreza-livro-4-professor-pdf')) {
+        andrezaSupport.teacherIds.push('libprof-andreza-livro-4-professor-pdf')
+      }
+    }
+
+    const book4Lessons = [
+      [
+        25,
+        'What Would You Do?',
+        'Compare realistic options and imagined alternatives (First and second conditional).',
+      ],
+      [
+        26,
+        'Making Better Choices',
+        'Reflect on past decisions without blaming yourself or others (Should have, could have, would have).',
+      ],
+      [
+        27,
+        'Travel Problems',
+        'Tell a clear travel story in chronological order (Past Simple and Past Perfect).',
+      ],
+      [
+        28,
+        'A Dinner with Friends',
+        'Host a meal, negotiate quantities and make polite requests (Quantifiers and polite requests).',
+      ],
+      [
+        29,
+        'Music and Memories',
+        'Describe past habits, states and individual memories (Used to, would and Past Simple).',
+      ],
+      [
+        30,
+        'Expressing Opinions',
+        'State a position, qualify it and respond respectfully (Contrast, concession and agreement).',
+      ],
+      [
+        31,
+        'Everyday Misunderstandings',
+        'Clarify messages and report what someone said or asked (Reported speech and clarification).',
+      ],
+      [
+        32,
+        'Conversation Challenge',
+        'Combine the eight lessons in a realistic, independent conversation (Integrated review).',
+      ],
+    ]
+    const existingLessonIds = new Set(importedLessons.map((l) => l.id))
+    for (const [num, title, objective] of book4Lessons) {
+      const padded = String(num).padStart(2, '0')
+      const id = `lib-andreza-aula-${padded}`
+      if (!existingLessonIds.has(id)) {
+        importedLessons.push({
+          id,
+          code: `IRL-${padded}`,
+          studentSlug: 'andreza',
+          studentId: 'student-andreza',
+          studentName: 'Andreza',
+          trackId: 'english-in-real-life',
+          lessonNumber: num,
+          paddedNumber: padded,
+          unit: 'Livro 4',
+          title,
+          level: 'B1',
+          objective,
+          status: 'desenvolvida',
+          rawStatus: 'importado do Google Drive (Livro 4)',
+          notes:
+            'Inclui PDF da Aluna, Gramática, Vocabulário, HTML interativo e Guia/Gabarito do Professor.',
+          studentMaterialIds: [
+            'libstu-andreza-livro-4-aluna-pdf',
+            'libstu-andreza-livro-4-site-html',
+            'libstu-andreza-livro-4-gramatica-pdf',
+            'libstu-andreza-livro-4-vocabulario-pdf',
+          ],
+          teacherMaterialIds: ['libprof-andreza-livro-4-professor-pdf'],
+        })
+      }
+    }
+  }
 
   // Build per-student summary inventory
   const importedStudentsSummary = studentOrder.map((slug) => {

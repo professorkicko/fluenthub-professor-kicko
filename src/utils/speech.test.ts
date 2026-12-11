@@ -92,7 +92,7 @@ describe('speech voice quality engine & 100% bundled neural audio coverage', () 
     expect(splitIntoSpeakableSegments('She ___ Brazilian.')).toEqual(['She, Brazilian.'])
   })
 
-  it('guarantees 100% bundled Studio Neural MP3 coverage across all 435 catalog lessons, 125 didactic lessons, Studio, Quiz, and Flashcards', () => {
+  it('guarantees 100% bundled Studio Neural MP3 coverage across all 443 catalog lessons, 133 didactic lessons, Studio, Quiz, and Flashcards', () => {
     // 1) Santero MUS-01 uses Santero's real name and has both US and UK neural MP3 URLs
     const santeroLesson = CATALOG_LESSONS.find((l) => l.code === 'MUS-01')
     expect(santeroLesson?.englishSamples[0]).toBe("My name is Santero. I'm a singer.")
@@ -106,7 +106,7 @@ describe('speech voice quality engine & 100% bundled neural audio coverage', () 
     // 2) Voice test button phrase
     expect(hasBundledAudio('Hello! Welcome to your English practice.')).toBe(true)
 
-    // 3) Every single one of the 435 catalog lessons has >= 1 English phrase with bundled neural MP3
+    // 3) Every single one of the 443 catalog lessons has >= 1 English phrase with bundled neural MP3
     for (const lesson of CATALOG_LESSONS) {
       expect(lesson.englishSamples.length, `${lesson.code} missing englishSamples`).toBeGreaterThan(
         0,
@@ -117,7 +117,7 @@ describe('speech voice quality engine & 100% bundled neural audio coverage', () 
       }
     }
 
-    // 4) Every single one of the 125 Didactic Library lessons has >= 1 topic-accurate phrase with bundled MP3
+    // 4) Every single one of the 133 Didactic Library lessons has >= 1 topic-accurate phrase with bundled MP3
     for (const libLesson of IMPORTED_LIBRARY_LESSONS) {
       const override = DIDACTIC_LESSON_AUDIO_OVERRIDES[libLesson.id]
       const cat = CATALOG_LESSONS.find(

@@ -85,14 +85,14 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
 
-  it('includes all 397 imported Google Drive materials across 11 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
+  it('includes all 402 imported Google Drive materials across 11 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
     const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
-    expect(DEFAULT_MATERIALS).toHaveLength(397)
+    expect(DEFAULT_MATERIALS).toHaveLength(402)
 
     const teacherOnlyFiles = DEFAULT_MATERIALS.filter((m) => m.teacherOnly)
     const studentFiles = DEFAULT_MATERIALS.filter((m) => !m.teacherOnly)
-    expect(studentFiles).toHaveLength(219)
-    expect(teacherOnlyFiles).toHaveLength(178)
+    expect(studentFiles).toHaveLength(223)
+    expect(teacherOnlyFiles).toHaveLength(179)
 
     const amandaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-amanda', [
       'higher-gastronomy',
@@ -119,9 +119,15 @@ describe('materialStorage & useMaterials helpers', () => {
     const andrezaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-andreza', [
       'english-in-real-life',
     ])
-    expect(andrezaVisible).toHaveLength(27)
+    expect(andrezaVisible).toHaveLength(31)
     expect(andrezaVisible.every((m) => m.studentId === 'student-andreza')).toBe(true)
     expect(andrezaVisible.some((m) => m.teacherOnly)).toBe(false)
+    expect(andrezaVisible.some((m) => m.fileName === 'Andreza_Livro_4_Aluna.pdf')).toBe(true)
+    expect(andrezaVisible.some((m) => m.fileName === 'Andreza_Livro_4_Gramatica.pdf')).toBe(true)
+    expect(andrezaVisible.some((m) => m.fileName === 'Andreza_Livro_4_Vocabulario.pdf')).toBe(true)
+    expect(andrezaVisible.some((m) => m.fileName === 'Andreza_Livro_4_Site.html')).toBe(true)
+    expect(andrezaVisible.some((m) => m.fileName === 'Andreza_Livro_4_Professor.pdf')).toBe(false)
+    expect(teacherOnlyFiles.some((m) => m.fileName === 'Andreza_Livro_4_Professor.pdf')).toBe(true)
 
     const dairVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-dair', [
       'vida-trabalho-eua',

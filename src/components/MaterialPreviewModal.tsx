@@ -1,4 +1,4 @@
-import { Download, ExternalLink, X } from 'lucide-react'
+import { Download, ExternalLink, Eye, PenTool, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { LessonMaterial } from '../types/learning'
 import {
@@ -6,15 +6,26 @@ import {
   loadMaterialBlob,
   resolveMaterialAssetUrl,
 } from '../utils/materialStorage'
+import { useWorksheetsContext } from '../utils/worksheetHelpers'
+import { InteractivePdfWorkbook } from './InteractivePdfWorkbook'
 
 interface MaterialPreviewModalProps {
   material: LessonMaterial | null
+  initialStudentId?: string
+  urlHash?: string
   onClose: () => void
 }
 
-export function MaterialPreviewModal({ material, onClose }: MaterialPreviewModalProps) {
+export function MaterialPreviewModal({
+  material,
+  initialStudentId,
+  urlHash,
+  onClose,
+}: MaterialPreviewModalProps) {
+  const ctx = useWorksheetsContext()
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(null)
   const [missingLocalBlob, setMissingLocalBlob] = useState(false)
+  const [plainViewOverride, setPlainViewOverride] = useState(false)
 
   useEffect(() => {
     if (!material) return
@@ -24,8 +35,14 @@ export function MaterialPreviewModal({ material, onClose }: MaterialPreviewModal
 
     const load = async () => {
       setMissingLocalBlob(false)
+      setPlainViewOverride(false)
       if (material.storageType === 'bundled-asset' && material.assetPath) {
-        if (active) setResolvedUrl(resolveMaterialAssetUrl(material.assetPath))
+        const base = resolveMaterialAssetUrl(material.assetPath)
+        const withHash =
+          urlHash && material.kind === 'html'
+            ? `${base}${urlHash.startsWith('#') ? urlHash : `#${urlHash}`}`
+            : base
+        if (active) setResolvedUrl(withHash)
         return
       }
       if (material.externalUrl) {
@@ -51,25 +68,35 @@ export function MaterialPreviewModal({ material, onClose }: MaterialPreviewModal
         URL.revokeObjectURL(createdBlobUrl)
       }
     }
-  }, [material])
+  }, [material, urlHash])
 
   if (!material) return null
 
+  const supportsEditablePdf =
+    Boolean(ctx?.session) &&
+    material.kind === 'pdf' &&
+    !material.teacherOnly &&
+    (material.storageType === 'bundled-asset' || material.storageType === 'local-file')
+
+  const showInteractiveWorkbook = supportsEditablePdf && !plainViewOverride && Boolean(resolvedUrl)
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/75 p-2 backdrop-blur-xs sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Visualizar ${material.title}`}
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-[var(--color-chalk)] shadow-2xl"
+        className={`flex h-[94vh] w-full flex-col overflow-hidden rounded-3xl bg-[var(--color-chalk)] shadow-2xl ${
+          showInteractiveWorkbook ? 'max-w-7xl' : 'max-w-5xl'
+        }`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-hairline)] px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-hairline)] px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold text-[var(--color-ink)]">
+            <h2 className="truncate text-base font-semibold text-[var(--color-ink)] sm:text-lg">
               {material.title}
             </h2>
             {material.fileName && (
@@ -79,13 +106,37 @@ export function MaterialPreviewModal({ material, onClose }: MaterialPreviewModal
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {supportsEditablePdf && (
+              <button
+                type="button"
+                onClick={() => setPlainViewOverride((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  !plainViewOverride
+                    ? 'border-[var(--color-terracotta)] bg-[var(--color-terracotta-soft)] text-[var(--color-terracotta-dark)]'
+                    : 'border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] text-[var(--color-ink)]'
+                }`}
+              >
+                {plainViewOverride ? (
+                  <>
+                    <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                    Modo Editável
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    PDF Simples
+                  </>
+                )}
+              </button>
+            )}
+
             {resolvedUrl && (
               <a
                 href={resolvedUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
               >
                 Nova aba
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -97,7 +148,7 @@ export function MaterialPreviewModal({ material, onClose }: MaterialPreviewModal
               className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#144a3a]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Baixar
+              Original
             </button>
             <button
               type="button"
@@ -110,9 +161,9 @@ export function MaterialPreviewModal({ material, onClose }: MaterialPreviewModal
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto bg-[var(--color-ivory)] p-4">
+        <div className="min-h-0 flex-1 overflow-hidden bg-[var(--color-ivory)]">
           {missingLocalBlob ? (
-            <div className="mx-auto max-w-md py-16 text-center">
+            <div className="mx-auto max-w-md px-6 py-16 text-center">
               <p className="text-sm font-semibold text-[var(--color-ink)]">
                 Arquivo salvo apenas no navegador onde foi enviado
               </p>
@@ -125,18 +176,29 @@ export function MaterialPreviewModal({ material, onClose }: MaterialPreviewModal
             <p className="py-16 text-center text-sm text-[var(--color-slate-muted)]">
               Carregando material...
             </p>
+          ) : showInteractiveWorkbook ? (
+            <InteractivePdfWorkbook
+              key={`${material.id}-${initialStudentId ?? 'default'}`}
+              material={material}
+              pdfUrl={resolvedUrl}
+              initialStudentId={initialStudentId}
+            />
           ) : material.kind === 'image' ? (
-            <img
-              src={resolvedUrl}
-              alt={material.title}
-              className="mx-auto max-h-[72vh] rounded-xl object-contain"
-            />
+            <div className="h-full overflow-auto p-4">
+              <img
+                src={resolvedUrl}
+                alt={material.title}
+                className="mx-auto max-h-[78vh] rounded-xl object-contain"
+              />
+            </div>
           ) : (
-            <iframe
-              title={material.title}
-              src={resolvedUrl}
-              className="h-[72vh] w-full rounded-xl border border-[var(--color-hairline)] bg-white"
-            />
+            <div className="h-full p-4">
+              <iframe
+                title={material.title}
+                src={resolvedUrl}
+                className="h-full w-full rounded-xl border border-[var(--color-hairline)] bg-white"
+              />
+            </div>
           )}
         </div>
       </div>

@@ -137,10 +137,10 @@ describe('FluentHub — Professor Kicko', () => {
     expect(saved[0].username).toBe('pedro')
     expect(saved[0].password).toMatch(/^pedr\d{4}$/)
 
-    // Teacher opens Trilhas & Aulas and has exclusive access to all 435 lessons
+    // Teacher opens Trilhas & Aulas and has exclusive access to all 443 lessons
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(435\)/i }))
-    expect(screen.getByText(/435 aulas em 17 trilhas/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(443\)/i }))
+    expect(screen.getByText(/443 aulas em 17 trilhas/i)).toBeInTheDocument()
 
     const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
     await user.type(searchInput, 'HACCP')
@@ -400,13 +400,13 @@ describe('FluentHub — Professor Kicko', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    // 1) Teacher logs in and inspects Biblioteca Didática (125)
+    // 1) Teacher logs in and inspects Biblioteca Didática (133)
     await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
     await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(125\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(133\)/i }))
 
     // Teacher sees planning PDFs and switches to Santero's 12 developed lessons
     expect(
@@ -454,5 +454,139 @@ describe('FluentHub — Professor Kicko', () => {
       window.localStorage.getItem(getProgressStorageKey('student-santero')) ?? '{}',
     )
     expect(santeroStorage.totalXp).toBe(30)
+  })
+
+  it('lets a student type answers directly on a PDF, submit for review, and lets Professor Kicko correct and grade it in-site', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Santero logs in and opens his Aula 01 PDF in editable mode
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'santero')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'onroad2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(12\)/i }))
+    await user.click(screen.getAllByRole('button', { name: /Abrir aula completa/i })[0])
+    await user.click(screen.getAllByRole('button', { name: /Responder PDF/i })[0])
+
+    // Add an answer box directly on the PDF and write in the homework notebook
+    await user.click(screen.getByRole('button', { name: /Nova resposta/i }))
+    const answerInput = screen.getByLabelText(/Resposta do aluno no PDF/i)
+    await user.type(answerInput, 'I am a singer.')
+
+    const notebook = screen.getByLabelText(/Caderno de Respostas/i)
+    await user.type(notebook, 'My name is Santero. I am a singer.')
+
+    // Submit activity for teacher review
+    await user.click(screen.getByRole('button', { name: /Enviar para correção do Professor/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(/Atividade enviada para correção/i)
+
+    // Close modal and log out
+    await user.click(screen.getByRole('button', { name: /Fechar pré-visualização/i }))
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+
+    // 2) Professor Kicko logs in and opens Materiais -> Correções (1 pendente)
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Correções \(1 pendente\)/i }))
+    expect(screen.getAllByText(/Aguardando correção/i).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/1 resposta\(s\) digitada\(s\) no PDF/i)).toBeInTheDocument()
+
+    // Teacher opens Santero's filled PDF, marks answer correct, adds grade & feedback
+    await user.click(screen.getByRole('button', { name: /Corrigir agora/i }))
+    expect(screen.getAllByText('I am a singer.').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: /✓ Certo/i }))
+    await user.type(
+      screen.getByPlaceholderText(/Escrever correção específica/i),
+      'Perfeito! Ótima frase.',
+    )
+    await user.type(screen.getByLabelText(/Nota \/ Avaliação do Professor/i), '10/10')
+    await user.type(
+      screen.getByLabelText(/Feedback geral do Professor Kicko/i),
+      'Excelente trabalho na Aula 01, Santero!',
+    )
+    await user.click(screen.getByRole('button', { name: /Salvar e devolver correção/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(/Correção salva e liberada para Santero/i)
+
+    // Close modal and log out
+    await user.click(screen.getByRole('button', { name: /Fechar pré-visualização/i }))
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+
+    // 3) Santero logs back in and sees his graded PDF with score and teacher feedback
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'santero')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'onroad2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
+    expect(screen.getAllByText(/Corrigido · 10\/10/i).length).toBeGreaterThan(0)
+    await user.click(screen.getAllByRole('button', { name: /Ver correção/i })[0])
+    expect(screen.getByText(/Corrigido pelo Professor Kicko/i)).toBeInTheDocument()
+    expect(screen.getByText(/Avaliação: 10\/10/i)).toBeInTheDocument()
+    expect(screen.getByText(/Excelente trabalho na Aula 01, Santero!/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/Prof\. Kicko: Perfeito! Ótima frase\./i).length).toBeGreaterThan(0)
+  })
+
+  it('adds Andreza Book 4 (Aulas 25–32) preserving Aulas 1–24, exposes student PDFs & interactive HTML, and isolates Teacher Guide', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Log in as Andreza -> sees all 32 lessons (Aulas 1–24 preserved + Livro 4 Aulas 25–32)
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'andreza')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'reallife2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(32\)/i }))
+    expect(
+      screen.getByText(/Suas aulas com material original \(32 desenvolvidas\)/i),
+    ).toBeInTheDocument()
+    // Preserved Lesson 01 & 24 + new Book 4 Lessons 25 & 32
+    expect(screen.getByText(/My life in Florida/i)).toBeInTheDocument()
+    expect(screen.getByText(/Let me put it another way/i)).toBeInTheDocument()
+    expect(screen.getByText(/What Would You Do\?/i)).toBeInTheDocument()
+    expect(screen.getByText(/Conversation Challenge/i)).toBeInTheDocument()
+
+    // Open Lesson 25 (index 24) and verify Aluna PDF, Interactive HTML, Grammar PDF, Vocabulary PDF — ZERO Teacher PDF
+    const openButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
+    expect(openButtons).toHaveLength(32)
+    await user.click(openButtons[24])
+
+    expect(screen.getByText(/Speak with Confidence \(Aluna · PDF\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Caderno Interativo de Exercícios \(HTML\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Grammar in Action \(Gramática · PDF\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Words that Work \(Vocabulário · PDF\)/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Teach for Fluency/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
+
+    // Open interactive HTML inside modal and verify it jumps straight to #lesson-25
+    await user.click(screen.getByRole('button', { name: /Visualizar online/i }))
+    const htmlIframe = screen.getByTitle(/Caderno Interativo de Exercícios \(HTML\)/i)
+    expect(htmlIframe).toHaveAttribute(
+      'src',
+      expect.stringContaining('Andreza_Livro_4_Site.html#lesson-25'),
+    )
+    await user.click(screen.getByRole('button', { name: /Fechar pré-visualização/i }))
+
+    // 2) Log out and log in as Professor Kicko -> sees Andreza's private Book 4 Teacher Guide & Answer Keys
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(133\)/i }))
+    // Andreza is the first student selected by default
+    const teacherOpenButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
+    await user.click(teacherOpenButtons[24])
+    expect(
+      screen.getByText(/Teach for Fluency \(Guia do Professor & Gabaritos\)/i),
+    ).toBeInTheDocument()
   })
 })
