@@ -4,6 +4,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FileCode2,
   FileImage,
   FileText,
   FolderOpen,
@@ -18,21 +19,28 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CATALOG_TRACKS } from '../data/catalog'
 import {
   type AddMaterialInput,
   filterMaterialsForStudent,
   inferMaterialKind,
 } from '../hooks/useMaterials'
-import type { AuthSession, LessonMaterial, MaterialKind, StudentRecord } from '../types/learning'
+import type {
+  AuthSession,
+  LessonMaterial,
+  MaterialCategory,
+  MaterialKind,
+  StudentRecord,
+} from '../types/learning'
 import {
   buildMaterialShareMessage,
   buildMaterialWhatsAppUrl,
+  downloadLessonMaterial,
   formatFileSize,
   loadMaterialBlob,
-  resolveMaterialAssetUrl,
 } from '../utils/materialStorage'
+import { MaterialPreviewModal } from './MaterialPreviewModal'
 
 interface MaterialsViewProps {
   session: AuthSession | null
@@ -44,6 +52,8 @@ interface MaterialsViewProps {
   onRequireLogin: (role?: 'student' | 'teacher') => void
 }
 
+const PAGE_SIZE = 24
+
 const KIND_META: Record<
   MaterialKind,
   { label: string; icon: typeof FileText; badgeClass: string }
@@ -52,6 +62,11 @@ const KIND_META: Record<
     label: 'PDF / Apostila',
     icon: FileText,
     badgeClass: 'bg-[var(--color-terracotta-soft)] text-[var(--color-terracotta-dark)]',
+  },
+  html: {
+    label: 'Aula Interativa (HTML)',
+    icon: FileCode2,
+    badgeClass: 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]',
   },
   image: {
     label: 'Imagem / Visual',
@@ -69,6 +84,21 @@ const KIND_META: Record<
     badgeClass: 'bg-[var(--color-ivory-deep)] text-[var(--color-ink)]',
   },
 }
+
+const CATEGORY_FILTER_OPTIONS: {
+  id: 'ALL' | MaterialCategory
+  label: string
+  teacherOnly?: boolean
+}[] = [
+  { id: 'ALL', label: 'Todas as categorias' },
+  { id: 'aula-aluno', label: 'Aulas (Aluno)' },
+  { id: 'gramatica', label: 'Gramática' },
+  { id: 'vocabulario', label: 'Vocabulário' },
+  { id: 'livro-apoio', label: 'Livros & Apoio' },
+  { id: 'guia-professor', label: 'Guias Professor', teacherOnly: true },
+  { id: 'gabarito', label: 'Gabaritos', teacherOnly: true },
+  { id: 'planejamento', label: 'Planejamento', teacherOnly: true },
+]
 
 export function MaterialsView({
   session,
@@ -94,20 +124,13 @@ export function MaterialsView({
 
   const [search, setSearch] = useState('')
   const [kindFilter, setKindFilter] = useState<'ALL' | MaterialKind>('ALL')
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | MaterialCategory>('ALL')
   const [studentFilter, setStudentFilter] = useState<string>('ALL')
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const [previewMaterial, setPreviewMaterial] = useState<LessonMaterial | null>(null)
-  const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (previewObjectUrl && previewObjectUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(previewObjectUrl)
-      }
-    }
-  }, [previewObjectUrl])
 
   const isTeacher = session?.role === 'teacher'
 
@@ -124,15 +147,31 @@ export function MaterialsView({
     const q = search.trim().toLowerCase()
     return base.filter((item) => {
       if (kindFilter !== 'ALL' && item.kind !== kindFilter) return false
+      if (categoryFilter !== 'ALL' && (item.category ?? 'geral') !== categoryFilter) return false
       if (isTeacher && studentFilter !== 'ALL' && item.studentId !== studentFilter) return false
       if (q) {
         const hay =
-          `${item.title} ${item.description} ${item.lessonCode ?? ''} ${item.fileName ?? ''}`.toLowerCase()
+          `${item.title} ${item.description} ${item.lessonCode ?? ''} ${item.fileName ?? ''} ${item.unit ?? ''}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
     })
-  }, [session, isTeacher, materials, activeStudentTracks, search, kindFilter, studentFilter])
+  }, [
+    session,
+    isTeacher,
+    materials,
+    activeStudentTracks,
+    search,
+    kindFilter,
+    categoryFilter,
+    studentFilter,
+  ])
+
+  const displayedMaterials = useMemo(
+    () => visibleMaterials.slice(0, visibleCount),
+    [visibleMaterials, visibleCount],
+  )
+  const hasMoreMaterials = visibleMaterials.length > displayedMaterials.length
 
   if (!session) {
     return (
@@ -211,6 +250,8 @@ export function MaterialsView({
       setDescription('')
       setExternalUrl('')
       setSelectedFile(null)
+      setTargetStudentId('')
+      setTargetTrackId('')
       setLessonCode('')
       setTeacherOnly(false)
       setShowAddForm(false)
@@ -219,49 +260,16 @@ export function MaterialsView({
     }
   }
 
-  const handleOpenPreview = async (material: LessonMaterial) => {
-    if (material.storageType === 'bundled-asset' && material.assetPath) {
-      if (previewObjectUrl && previewObjectUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(previewObjectUrl)
-      }
-      setPreviewObjectUrl(resolveMaterialAssetUrl(material.assetPath))
-      setPreviewMaterial(material)
-      return
-    }
-    if (material.externalUrl) {
+  const handleOpenPreview = (material: LessonMaterial) => {
+    if (material.storageType === 'external-url' && material.externalUrl) {
       window.open(material.externalUrl, '_blank', 'noopener,noreferrer')
       return
     }
-    const blob = await loadMaterialBlob(material.id)
-    if (!blob) return
-    if (previewObjectUrl && previewObjectUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(previewObjectUrl)
-    }
-    const url = URL.createObjectURL(blob)
-    setPreviewObjectUrl(url)
     setPreviewMaterial(material)
   }
 
   const handleDownloadFile = async (material: LessonMaterial) => {
-    if (material.storageType === 'bundled-asset' && material.assetPath) {
-      const link = document.createElement('a')
-      link.href = resolveMaterialAssetUrl(material.assetPath)
-      link.download = material.fileName || `${material.title}.pdf`
-      link.click()
-      return
-    }
-    if (material.externalUrl) {
-      window.open(material.externalUrl, '_blank', 'noopener,noreferrer')
-      return
-    }
-    const blob = await loadMaterialBlob(material.id)
-    if (!blob) return
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = material.fileName || `${material.title}.pdf`
-    link.click()
-    URL.revokeObjectURL(url)
+    await downloadLessonMaterial(material)
   }
 
   const handleCopyShareMessage = async (material: LessonMaterial, studentName?: string) => {
@@ -582,55 +590,94 @@ export function MaterialsView({
       )}
 
       {/* Search & Filters */}
-      <div className="mt-7 flex flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-64">
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
-              aria-hidden="true"
-            />
-            <input
-              id="materials-search-input"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar material ou código..."
-              className="w-full rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-2 pl-10 pr-4 text-sm outline-none focus:border-[var(--color-terracotta)]"
-            />
+      <div className="mt-7 space-y-3">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-slate-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                id="materials-search-input"
+                type="search"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setVisibleCount(PAGE_SIZE)
+                }}
+                placeholder="Buscar material ou código..."
+                className="w-full rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] py-2 pl-10 pr-4 text-sm outline-none focus:border-[var(--color-terracotta)]"
+              />
+            </div>
+
+            {isTeacher && (
+              <select
+                aria-label="Filtrar materiais por aluno"
+                value={studentFilter}
+                onChange={(event) => {
+                  setStudentFilter(event.target.value)
+                  setVisibleCount(PAGE_SIZE)
+                }}
+                className="rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2 text-xs font-semibold text-[var(--color-ink)] outline-none"
+              >
+                <option value="ALL">Todos os alunos</option>
+                {students.map((student) => (
+                  <option key={student.id} value={student.id}>
+                    {student.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
-          {isTeacher && (
-            <select
-              aria-label="Filtrar materiais por aluno"
-              value={studentFilter}
-              onChange={(event) => setStudentFilter(event.target.value)}
-              className="rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3.5 py-2 text-xs font-semibold text-[var(--color-ink)] outline-none"
-            >
-              <option value="ALL">Todos os alunos</option>
-              {students.map((student) => (
-                <option key={student.id} value={student.id}>
-                  {student.name}
-                </option>
-              ))}
-            </select>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['ALL', 'pdf', 'html', 'image', 'slides', 'link'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => {
+                  setKindFilter(k)
+                  setVisibleCount(PAGE_SIZE)
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  kindFilter === k
+                    ? 'bg-[var(--color-ink)] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                }`}
+              >
+                {k === 'ALL' ? 'Todos' : KIND_META[k].label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(['ALL', 'pdf', 'image', 'slides', 'link'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setKindFilter(k)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                kindFilter === k
-                  ? 'bg-[var(--color-ink)] text-white'
-                  : 'border border-[var(--color-hairline)] bg-[var(--color-chalk)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-              }`}
-            >
-              {k === 'ALL' ? 'Todos' : KIND_META[k].label}
-            </button>
-          ))}
+        {/* Category Filter Pills + Count */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] pt-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CATEGORY_FILTER_OPTIONS.filter((opt) => !opt.teacherOnly || isTeacher).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setCategoryFilter(opt.id)
+                  setVisibleCount(PAGE_SIZE)
+                }}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  categoryFilter === opt.id
+                    ? 'bg-[var(--color-terracotta)] text-white'
+                    : 'border border-[var(--color-hairline)] bg-[var(--color-ivory)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <span className="font-[var(--font-mono)] text-xs text-[var(--color-slate-muted)]">
+            Exibindo{' '}
+            <strong className="text-[var(--color-ink)]">{displayedMaterials.length}</strong> de{' '}
+            <strong className="text-[var(--color-ink)]">{visibleMaterials.length}</strong> materiais
+          </span>
         </div>
       </div>
 
@@ -643,12 +690,12 @@ export function MaterialsView({
           />
           <h2 className="mt-4 text-2xl font-semibold text-[var(--color-ink)]">
             {isTeacher
-              ? 'Nenhum material gráfico cadastrado ainda'
+              ? 'Nenhum material gráfico encontrado'
               : 'Nenhum material publicado para sua trilha ainda'}
           </h2>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-[var(--color-slate-muted)]">
             {isTeacher
-              ? 'Clique em "Adicionar material gráfico" para subir seus PDFs, imagens e slides ou colar links do Google Drive e Canva — prontos para abrir na aula ou enviar pelo WhatsApp.'
+              ? 'Ajuste os filtros acima ou clique em "Adicionar material gráfico" para subir novos PDFs, imagens, slides ou links do Google Drive.'
               : 'Assim que o Professor Kicko subir suas apostilas, slides ou links do Drive, eles aparecerão aqui exclusivamente para você.'}
           </p>
           {isTeacher && (
@@ -664,7 +711,7 @@ export function MaterialsView({
         </div>
       ) : (
         <div className="mt-6 grid gap-5 md:grid-cols-2">
-          {visibleMaterials.map((material) => {
+          {displayedMaterials.map((material) => {
             const meta = KIND_META[material.kind]
             const Icon = meta.icon
             const linkedStudent = students.find((s) => s.id === material.studentId)
@@ -833,57 +880,22 @@ export function MaterialsView({
         </div>
       )}
 
-      {/* Local File Preview Modal */}
-      {previewMaterial && previewObjectUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/70 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setPreviewMaterial(null)}
-        >
-          <div
-            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-[var(--color-chalk)] shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
+      {hasMoreMaterials && (
+        <div className="mt-6 flex justify-center">
+          <button
+            id="materials-load-more"
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+            className="rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-6 py-2.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)]"
           >
-            <div className="flex items-center justify-between gap-4 border-b border-[var(--color-hairline)] px-6 py-4">
-              <div>
-                <h2 className="text-lg font-semibold text-[var(--color-ink)]">
-                  {previewMaterial.title}
-                </h2>
-                {previewMaterial.fileName && (
-                  <p className="font-[var(--font-mono)] text-xs text-[var(--color-slate-muted)]">
-                    {previewMaterial.fileName}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewMaterial(null)}
-                aria-label="Fechar pré-visualização"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-hairline)] text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-auto bg-[var(--color-ivory)] p-4">
-              {previewMaterial.kind === 'image' ? (
-                <img
-                  src={previewObjectUrl}
-                  alt={previewMaterial.title}
-                  className="mx-auto max-h-[70vh] rounded-xl object-contain"
-                />
-              ) : (
-                <iframe
-                  title={previewMaterial.title}
-                  src={previewObjectUrl}
-                  className="h-[70vh] w-full rounded-xl border border-[var(--color-hairline)] bg-white"
-                />
-              )}
-            </div>
-          </div>
+            Carregar mais materiais ({visibleMaterials.length - displayedMaterials.length}{' '}
+            restantes)
+          </button>
         </div>
       )}
+
+      {/* Shared File Preview Modal (PDF, HTML, Image) */}
+      <MaterialPreviewModal material={previewMaterial} onClose={() => setPreviewMaterial(null)} />
     </section>
   )
 }

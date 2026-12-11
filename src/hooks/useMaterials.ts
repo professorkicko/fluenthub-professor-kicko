@@ -34,20 +34,28 @@ function saveDismissedIds(ids: string[]): void {
   }
 }
 
+function isLegacySupersededPreset(item: LessonMaterial): boolean {
+  return (
+    item.storageType === 'bundled-asset' &&
+    (item.id.startsWith('mat-amanda-unit') || item.id.startsWith('mat-carolina-aula-'))
+  )
+}
+
 function loadMaterials(): LessonMaterial[] {
   if (typeof window === 'undefined') return DEFAULT_MATERIALS
   const dismissed = new Set(loadDismissedIds())
   try {
     const raw = window.localStorage.getItem(MATERIALS_STORAGE_KEY)
     const saved = raw ? ((JSON.parse(raw) as unknown) ?? []) : []
-    const savedList = Array.isArray(saved) ? (saved as LessonMaterial[]) : []
-    const existingIds = new Set(savedList.map((item) => item.id))
+    const savedList = Array.isArray(saved)
+      ? (saved as LessonMaterial[]).filter((item) => !isLegacySupersededPreset(item))
+      : []
 
-    const missingPresets = DEFAULT_MATERIALS.filter(
-      (preset) => !existingIds.has(preset.id) && !dismissed.has(preset.id),
-    )
+    // Refresh bundled-asset metadata from latest import while preserving custom uploads
+    const customUploads = savedList.filter((item) => item.storageType !== 'bundled-asset')
+    const activePresets = DEFAULT_MATERIALS.filter((preset) => !dismissed.has(preset.id))
 
-    return [...savedList, ...missingPresets]
+    return [...customUploads, ...activePresets]
   } catch {
     return DEFAULT_MATERIALS.filter((preset) => !dismissed.has(preset.id))
   }
@@ -57,6 +65,7 @@ export function inferMaterialKind(file?: File | null, url?: string): MaterialKin
   if (file) {
     if (file.type.startsWith('image/')) return 'image'
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) return 'pdf'
+    if (file.type === 'text/html' || /\.html?$/i.test(file.name)) return 'html'
     if (/\.(ppt|pptx|key)$/i.test(file.name)) return 'slides'
   }
   if (url) {
@@ -65,6 +74,7 @@ export function inferMaterialKind(file?: File | null, url?: string): MaterialKin
       return 'slides'
     }
     if (lower.endsWith('.pdf')) return 'pdf'
+    if (/\.html?(\?|$)/i.test(lower)) return 'html'
     if (/\.(png|jpg|jpeg|webp|svg)(\?|$)/i.test(lower)) return 'image'
   }
   return 'link'
@@ -87,7 +97,9 @@ export function useMaterials() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(MATERIALS_STORAGE_KEY, JSON.stringify(materials))
+      // Only persist custom user uploads to localStorage (keeps storage light and idempotent with 397 bundled files)
+      const customOnly = materials.filter((item) => item.storageType !== 'bundled-asset')
+      window.localStorage.setItem(MATERIALS_STORAGE_KEY, JSON.stringify(customOnly))
     } catch {
       // Ignore storage errors gracefully
     }
@@ -107,6 +119,7 @@ export function useMaterials() {
       title: input.title.trim(),
       description: input.description.trim(),
       kind,
+      category: input.teacherOnly ? 'guia-professor' : 'aula-aluno',
       storageType: hasFile ? 'local-file' : 'external-url',
       externalUrl: input.externalUrl?.trim() || undefined,
       fileName: input.file?.name,
@@ -116,6 +129,7 @@ export function useMaterials() {
       trackId: input.trackId || undefined,
       lessonCode: input.lessonCode?.trim().toUpperCase() || undefined,
       teacherOnly: Boolean(input.teacherOnly),
+      sourceStatus: 'desenvolvida',
       createdAt: new Date().toISOString(),
     }
 
@@ -162,7 +176,7 @@ export function filterMaterialsForStudent(
 
 export function getMaterialsForLesson(
   materials: LessonMaterial[],
-  lesson: { code: string; trackId: string },
+  lesson: { code: string; trackId: string; lessonNumber?: number },
   opts: { isTeacher: boolean; studentId?: string; assignedTrackIds?: string[] },
 ): { exact: LessonMaterial[]; track: LessonMaterial[] } {
   const scoped = opts.isTeacher
@@ -175,9 +189,17 @@ export function getMaterialsForLesson(
 
   for (const item of scoped) {
     const itemCode = item.lessonCode?.trim().toUpperCase() ?? ''
-    if (itemCode && (itemCode === normCode || itemCode.startsWith(`${normCode}-`))) {
+    const matchesByCode =
+      itemCode !== '' && (itemCode === normCode || itemCode.startsWith(`${normCode}-`))
+    const matchesByNumber =
+      lesson.lessonNumber !== undefined &&
+      item.trackId === lesson.trackId &&
+      item.lessonNumber === lesson.lessonNumber
+
+    if (matchesByCode || matchesByNumber) {
       exact.push(item)
-    } else if (item.trackId === lesson.trackId) {
+    } else if (item.trackId === lesson.trackId && !item.lessonNumber) {
+      // Support books & general track resources (not tied to a different lesson number)
       track.push(item)
     }
   }

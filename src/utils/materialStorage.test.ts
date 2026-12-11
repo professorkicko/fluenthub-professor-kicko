@@ -85,18 +85,29 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
 
-  it('includes Amanda & Carolina student PDFs and strictly hides Teacher Guides from students', async () => {
+  it('includes all 397 imported Google Drive materials across 11 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
     const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
-    expect(DEFAULT_MATERIALS).toHaveLength(20)
+    expect(DEFAULT_MATERIALS).toHaveLength(397)
+
+    const teacherOnlyFiles = DEFAULT_MATERIALS.filter((m) => m.teacherOnly)
+    const studentFiles = DEFAULT_MATERIALS.filter((m) => !m.teacherOnly)
+    expect(studentFiles).toHaveLength(219)
+    expect(teacherOnlyFiles).toHaveLength(178)
 
     const amandaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-amanda', [
       'higher-gastronomy',
     ])
-    expect(amandaVisible.map((m) => m.id)).toEqual([
-      'mat-amanda-unit1-student',
-      'mat-amanda-unit2-student',
-    ])
+    expect(amandaVisible).toHaveLength(35)
+    expect(amandaVisible.every((m) => m.studentId === 'student-amanda')).toBe(true)
     expect(amandaVisible.some((m) => m.teacherOnly)).toBe(false)
+
+    const santeroVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-santero', [
+      'english-on-the-road',
+    ])
+    expect(santeroVisible).toHaveLength(25)
+    expect(santeroVisible.every((m) => m.studentId === 'student-santero')).toBe(true)
+    expect(santeroVisible.some((m) => m.teacherOnly)).toBe(false)
+    expect(santeroVisible.some((m) => m.category === 'gramatica')).toBe(true)
 
     const carolinaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-carolina', [
       'conversacao-viagens-gastronomia',
@@ -108,12 +119,27 @@ describe('materialStorage & useMaterials helpers', () => {
     const andrezaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-andreza', [
       'english-in-real-life',
     ])
-    expect(andrezaVisible).toHaveLength(0)
+    expect(andrezaVisible).toHaveLength(27)
+    expect(andrezaVisible.every((m) => m.studentId === 'student-andreza')).toBe(true)
+    expect(andrezaVisible.some((m) => m.teacherOnly)).toBe(false)
 
-    const msgAmanda = buildMaterialShareMessage(DEFAULT_MATERIALS[0], 'Amanda')
-    expect(msgAmanda).toContain('Amanda_Unit1_Material_da_Aluna.pdf')
+    const dairVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-dair', [
+      'vida-trabalho-eua',
+    ])
+    expect(dairVisible).toHaveLength(81)
+    expect(dairVisible.some((m) => m.category === 'vocabulario')).toBe(true)
+    expect(dairVisible.some((m) => m.teacherOnly)).toBe(false)
+
+    const pauloVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-paulo', [
+      'engenharia-pesquisa',
+    ])
+    expect(pauloVisible).toHaveLength(1)
+    expect(pauloVisible[0].kind).toBe('html')
+
+    const msgAmanda = buildMaterialShareMessage(amandaVisible[0], 'Amanda')
+    expect(msgAmanda).toContain('Hello! I am Amanda.')
 
     const msgCarol = buildMaterialShareMessage(carolinaVisible[0], 'Carolina')
-    expect(msgCarol).toContain('Carolina_Aula_01_Aluna.pdf')
+    expect(msgCarol).toContain('A little about me')
   })
 })

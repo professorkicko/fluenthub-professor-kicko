@@ -14,6 +14,7 @@ import {
 import { useMemo, useState } from 'react'
 import { CATALOG_LESSONS, type TeachingLineId } from '../data/catalog'
 import { LESSONS } from '../data/curriculum'
+import { IMPORTED_LIBRARY_LESSONS } from '../data/importedLibrary'
 import type { AddMaterialInput } from '../hooks/useMaterials'
 import type {
   BookingDraft,
@@ -24,9 +25,10 @@ import type {
 } from '../types/learning'
 import { speakEnglish, stopSpeaking } from '../utils/speech'
 import { CatalogBrowser } from './CatalogBrowser'
+import { DidacticLibraryView } from './DidacticLibraryView'
 import { VoiceSettingsBar } from './VoiceSettingsBar'
 
-export type LessonsSectionMode = 'studio' | 'catalog'
+export type LessonsSectionMode = 'studio' | 'library' | 'catalog'
 
 interface LessonsViewProps {
   selectedLessonId: string | null
@@ -350,6 +352,12 @@ export function LessonsView({
     return CATALOG_LESSONS.filter((lesson) => allowedTrackIds.includes(lesson.trackId)).length
   }, [userRole, allowedTrackIds])
 
+  const scopedLibraryCount = useMemo(() => {
+    if (userRole === 'teacher') return IMPORTED_LIBRARY_LESSONS.length
+    if (!studentId) return 0
+    return IMPORTED_LIBRARY_LESSONS.filter((lesson) => lesson.studentId === studentId).length
+  }, [userRole, studentId])
+
   const activeLesson = useMemo(
     () => LESSONS.find((lesson) => lesson.id === selectedLessonId) ?? null,
     [selectedLessonId],
@@ -396,15 +404,15 @@ export function LessonsView({
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-slate-muted)] sm:text-base">
             {userRole === 'student'
-              ? `Você tem acesso exclusivo às suas ${scopedCatalogCount} aulas individuais planejadas pelo Professor Kicko, além das aulas demonstrativas do estúdio.`
+              ? `Você tem acesso exclusivo às suas ${scopedLibraryCount} aulas com material original em PDF/HTML e ${scopedCatalogCount} aulas planejadas pelo Professor Kicko.`
               : userRole === 'teacher'
-                ? `Como Professor, somente você tem acesso à biblioteca pedagógica completa com todas as ${CATALOG_LESSONS.length} aulas planejadas do A1 ao C1.`
+                ? `Como Professor, somente você tem acesso à Biblioteca Didática oficial (${IMPORTED_LIBRARY_LESSONS.length} aulas prontas + gabaritos) e ao acervo completo (${CATALOG_LESSONS.length} aulas A1–C1).`
                 : 'Experimente nossas 6 aulas guiadas gratuitas com áudio e fonética IPA. Alunos matriculados acessam suas trilhas individuais com login e senha.'}
           </p>
         </div>
 
         <div
-          className="inline-flex shrink-0 self-start rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] p-1"
+          className="inline-flex flex-wrap shrink-0 self-start rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] p-1"
           role="tablist"
           aria-label="Modo de visualização das aulas"
         >
@@ -414,7 +422,7 @@ export function LessonsView({
             role="tab"
             aria-selected={sectionMode === 'studio'}
             onClick={() => setSectionMode('studio')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
               sectionMode === 'studio'
                 ? 'bg-[var(--color-ink)] text-white'
                 : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
@@ -438,28 +446,60 @@ export function LessonsView({
               Área do Aluno (Entrar)
             </button>
           ) : (
-            <button
-              id="lessons-mode-catalog"
-              type="button"
-              role="tab"
-              aria-selected={sectionMode === 'catalog'}
-              onClick={() => setSectionMode('catalog')}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-                sectionMode === 'catalog'
-                  ? 'bg-[var(--color-ink)] text-white'
-                  : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-              }`}
-            >
-              <BookMarked className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {isStudentScoped
-                ? `Minhas Aulas (${scopedCatalogCount})`
-                : `Acervo Completo (${CATALOG_LESSONS.length})`}
-            </button>
+            <>
+              <button
+                id="lessons-mode-library"
+                type="button"
+                role="tab"
+                aria-selected={sectionMode === 'library'}
+                onClick={() => setSectionMode('library')}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  sectionMode === 'library'
+                    ? 'bg-[var(--color-terracotta)] text-white'
+                    : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {isStudentScoped
+                  ? `Biblioteca Didática (${scopedLibraryCount})`
+                  : `Biblioteca Didática (${IMPORTED_LIBRARY_LESSONS.length})`}
+              </button>
+
+              <button
+                id="lessons-mode-catalog"
+                type="button"
+                role="tab"
+                aria-selected={sectionMode === 'catalog'}
+                onClick={() => setSectionMode('catalog')}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  sectionMode === 'catalog'
+                    ? 'bg-[var(--color-ink)] text-white'
+                    : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
+                }`}
+              >
+                <BookMarked className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {isStudentScoped
+                  ? `Minhas Aulas (${scopedCatalogCount})`
+                  : `Acervo Completo (${CATALOG_LESSONS.length})`}
+              </button>
+            </>
           )}
         </div>
       </div>
 
-      {sectionMode === 'catalog' && canOpenCatalog ? (
+      {sectionMode === 'library' && canOpenCatalog ? (
+        <div className="mt-8">
+          <DidacticLibraryView
+            isTeacher={userRole === 'teacher'}
+            studentId={isStudentScoped ? studentId : undefined}
+            studentDisplayName={isStudentScoped ? studentDisplayName : undefined}
+            materials={materials}
+            completedCatalogLessonIds={completedCatalogLessonIds}
+            onToggleCatalogLessonComplete={onToggleCatalogLessonComplete}
+            onScheduleLesson={onScheduleLesson}
+          />
+        </div>
+      ) : sectionMode === 'catalog' && canOpenCatalog ? (
         <div className="mt-8">
           <CatalogBrowser
             initialLineFilter={initialLineFilter}

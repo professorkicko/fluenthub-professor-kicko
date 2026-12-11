@@ -18,6 +18,7 @@ import { MaterialPreviewModal } from './MaterialPreviewModal'
 
 interface LessonMaterialsCardProps {
   lessonCode: string
+  lessonNumber?: number
   lessonTitle: string
   trackId: string
   isTeacher: boolean
@@ -31,6 +32,7 @@ interface LessonMaterialsCardProps {
 
 export function LessonMaterialsCard({
   lessonCode,
+  lessonNumber,
   lessonTitle,
   trackId,
   isTeacher,
@@ -61,10 +63,10 @@ export function LessonMaterialsCard({
     () =>
       getMaterialsForLesson(
         materials,
-        { code: lessonCode, trackId },
+        { code: lessonCode, trackId, lessonNumber },
         { isTeacher, studentId, assignedTrackIds },
       ),
-    [materials, lessonCode, trackId, isTeacher, studentId, assignedTrackIds],
+    [materials, lessonCode, trackId, lessonNumber, isTeacher, studentId, assignedTrackIds],
   )
 
   const totalCount = exact.length + track.length

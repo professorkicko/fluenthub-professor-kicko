@@ -62,7 +62,10 @@ function loadStudents(): StudentRecord[] {
     if (!Array.isArray(parsed) || parsed.length === 0) {
       return DEFAULT_STUDENTS
     }
-    return parsed.map((item) => hydrateStudent(item as Partial<StudentRecord>))
+    const hydrated = parsed.map((item) => hydrateStudent(item as Partial<StudentRecord>))
+    const existingIds = new Set(hydrated.map((s) => s.id))
+    const newlyAddedPresets = DEFAULT_STUDENTS.filter((preset) => !existingIds.has(preset.id))
+    return [...hydrated, ...newlyAddedPresets]
   } catch {
     return DEFAULT_STUDENTS
   }

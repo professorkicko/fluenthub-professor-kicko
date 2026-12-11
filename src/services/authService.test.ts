@@ -11,10 +11,10 @@ import {
 } from './authService'
 
 describe('authService', () => {
-  it('pre-configures all 10 individual student accounts with unique logins, passwords, and exclusive tracks', () => {
-    expect(DEFAULT_STUDENTS).toHaveLength(10)
+  it('pre-configures all 11 individual student accounts with unique logins, passwords, and exclusive tracks', () => {
+    expect(DEFAULT_STUDENTS).toHaveLength(11)
     const usernames = new Set(DEFAULT_STUDENTS.map((s) => s.username))
-    expect(usernames.size).toBe(10)
+    expect(usernames.size).toBe(11)
     for (const student of DEFAULT_STUDENTS) {
       expect(student.password.length).toBeGreaterThanOrEqual(6)
       expect(student.assignedTrackIds).toHaveLength(1)
@@ -27,6 +27,11 @@ describe('authService', () => {
     expect(amanda?.role).toBe('student')
     expect(amanda?.displayName).toBe('Amanda')
     expect(amanda?.assignedTrackIds).toEqual(['higher-gastronomy'])
+
+    const advanced = authenticateStudent('gastronomia', 'avancado2026', DEFAULT_STUDENTS)
+    expect(advanced).not.toBeNull()
+    expect(advanced?.role).toBe('student')
+    expect(advanced?.assignedTrackIds).toEqual(['gastronomia-avancada'])
 
     // Reject wrong password or wrong username
     expect(authenticateStudent('amanda', 'wrongpass', DEFAULT_STUDENTS)).toBeNull()
