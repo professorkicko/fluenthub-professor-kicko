@@ -99,6 +99,28 @@ export function resolveMaterialShareUrl(material: LessonMaterial): string | null
   return null
 }
 
+export async function downloadLessonMaterial(material: LessonMaterial): Promise<void> {
+  if (material.storageType === 'bundled-asset' && material.assetPath) {
+    const link = document.createElement('a')
+    link.href = resolveMaterialAssetUrl(material.assetPath)
+    link.download = material.fileName || `${material.title}.pdf`
+    link.click()
+    return
+  }
+  if (material.externalUrl) {
+    window.open(material.externalUrl, '_blank', 'noopener,noreferrer')
+    return
+  }
+  const blob = await loadMaterialBlob(material.id)
+  if (!blob) return
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = material.fileName || `${material.title}.pdf`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 export function buildMaterialShareMessage(material: LessonMaterial, studentName?: string): string {
   const greeting = studentName ? `Olá ${studentName}!` : 'Olá!'
   const shareUrl = resolveMaterialShareUrl(material)

@@ -14,7 +14,14 @@ import {
 import { useMemo, useState } from 'react'
 import { CATALOG_LESSONS, type TeachingLineId } from '../data/catalog'
 import { LESSONS } from '../data/curriculum'
-import type { BookingDraft, CefrLevel, Lesson } from '../types/learning'
+import type { AddMaterialInput } from '../hooks/useMaterials'
+import type {
+  BookingDraft,
+  CefrLevel,
+  Lesson,
+  LessonMaterial,
+  StudentRecord,
+} from '../types/learning'
 import { speakEnglish, stopSpeaking } from '../utils/speech'
 import { CatalogBrowser } from './CatalogBrowser'
 import { VoiceSettingsBar } from './VoiceSettingsBar'
@@ -26,14 +33,19 @@ interface LessonsViewProps {
   userRole: 'visitor' | 'student' | 'teacher'
   initialMode?: LessonsSectionMode
   initialLineFilter?: 'ALL' | TeachingLineId
+  studentId?: string
   allowedTrackIds?: string[]
   studentDisplayName?: string
+  students?: StudentRecord[]
+  materials?: LessonMaterial[]
   completedLessonIds: string[]
   completedCatalogLessonIds: string[]
   onSelectLesson: (lessonId: string | null) => void
   onToggleLessonComplete: (lessonId: string) => void
   onToggleCatalogLessonComplete: (lessonId: string) => void
   onScheduleLesson: (draft: Partial<BookingDraft>) => void
+  onAddMaterial?: (input: AddMaterialInput) => Promise<LessonMaterial>
+  onRemoveMaterial?: (id: string) => Promise<void>
   onRequireLogin: (role?: 'student' | 'teacher') => void
 }
 
@@ -310,14 +322,19 @@ export function LessonsView({
   userRole,
   initialMode = 'studio',
   initialLineFilter = 'ALL',
+  studentId,
   allowedTrackIds,
   studentDisplayName,
+  students = [],
+  materials = [],
   completedLessonIds,
   completedCatalogLessonIds,
   onSelectLesson,
   onToggleLessonComplete,
   onToggleCatalogLessonComplete,
   onScheduleLesson,
+  onAddMaterial,
+  onRemoveMaterial,
   onRequireLogin,
 }: LessonsViewProps) {
   const canOpenCatalog = userRole === 'teacher' || userRole === 'student'
@@ -447,11 +464,16 @@ export function LessonsView({
           <CatalogBrowser
             initialLineFilter={initialLineFilter}
             isTeacher={userRole === 'teacher'}
+            studentId={isStudentScoped ? studentId : undefined}
             allowedTrackIds={isStudentScoped ? (allowedTrackIds ?? []) : undefined}
             studentDisplayName={isStudentScoped ? studentDisplayName : undefined}
+            students={students}
+            materials={materials}
             completedCatalogLessonIds={completedCatalogLessonIds}
             onToggleCatalogLessonComplete={onToggleCatalogLessonComplete}
             onScheduleLesson={onScheduleLesson}
+            onAddMaterial={onAddMaterial}
+            onRemoveMaterial={onRemoveMaterial}
           />
         </div>
       ) : (

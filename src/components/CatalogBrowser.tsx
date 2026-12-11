@@ -5,6 +5,7 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardCheck,
+  FileText,
   Mic,
   Quote,
   Search,
@@ -21,8 +22,14 @@ import {
   TEACHING_LINES,
   type TeachingLineId,
 } from '../data/catalog'
+import { type AddMaterialInput, getMaterialsForLesson } from '../hooks/useMaterials'
 import { CATALOG_LESSON_XP } from '../hooks/useStudentProgress'
-import type { BookingDraft, StudentCefrLevel } from '../types/learning'
+import type {
+  BookingDraft,
+  LessonMaterial,
+  StudentCefrLevel,
+  StudentRecord,
+} from '../types/learning'
 import {
   buildLessonAudioKey,
   deleteLessonAudioBlob,
@@ -31,16 +38,22 @@ import {
   saveLessonAudioBlob,
 } from '../utils/lessonAudioStorage'
 import { playRecordedAudioBlob, speakEnglish, stopSpeaking } from '../utils/speech'
+import { LessonMaterialsCard } from './LessonMaterialsCard'
 import { VoiceSettingsBar } from './VoiceSettingsBar'
 
 interface CatalogBrowserProps {
   initialLineFilter?: 'ALL' | TeachingLineId
   isTeacher?: boolean
+  studentId?: string
   allowedTrackIds?: string[]
   studentDisplayName?: string
+  students?: StudentRecord[]
+  materials?: LessonMaterial[]
   completedCatalogLessonIds: string[]
   onToggleCatalogLessonComplete: (lessonId: string) => void
   onScheduleLesson: (draft: Partial<BookingDraft>) => void
+  onAddMaterial?: (input: AddMaterialInput) => Promise<LessonMaterial>
+  onRemoveMaterial?: (id: string) => Promise<void>
 }
 
 const CEFR_LEVELS: StudentCefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1']
@@ -49,21 +62,33 @@ const PAGE_SIZE = 24
 function CatalogLessonDetail({
   lesson,
   isTeacher,
+  studentId,
+  allowedTrackIds,
+  students,
+  materials,
   isCompleted,
   nextInTrack,
   onBack,
   onToggleComplete,
   onOpenLesson,
   onScheduleLesson,
+  onAddMaterial,
+  onRemoveMaterial,
 }: {
   lesson: CatalogLesson
   isTeacher: boolean
+  studentId?: string
+  allowedTrackIds?: string[]
+  students: StudentRecord[]
+  materials: LessonMaterial[]
   isCompleted: boolean
   nextInTrack: CatalogLesson | null
   onBack: () => void
   onToggleComplete: (lessonId: string) => void
   onOpenLesson: (lessonId: string) => void
   onScheduleLesson: (draft: Partial<BookingDraft>) => void
+  onAddMaterial?: (input: AddMaterialInput) => Promise<LessonMaterial>
+  onRemoveMaterial?: (id: string) => Promise<void>
 }) {
   const [speechRate, setSpeechRate] = useState<number>(1)
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null)
@@ -362,6 +387,20 @@ function CatalogLessonDetail({
           )}
         </section>
 
+        {/* Graphic Materials Attached to this Lesson / Track */}
+        <LessonMaterialsCard
+          lessonCode={lesson.code}
+          lessonTitle={lesson.title}
+          trackId={lesson.trackId}
+          isTeacher={isTeacher}
+          studentId={studentId}
+          assignedTrackIds={allowedTrackIds}
+          students={students}
+          materials={materials}
+          onAddMaterial={onAddMaterial}
+          onRemoveMaterial={onRemoveMaterial}
+        />
+
         {/* Professor Tip & Review Activity */}
         <div className="grid gap-5 md:grid-cols-2">
           <aside className="rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-ochre-soft)]/70 p-6">
@@ -455,11 +494,16 @@ function CatalogLessonDetail({
 export function CatalogBrowser({
   initialLineFilter = 'ALL',
   isTeacher = false,
+  studentId,
   allowedTrackIds,
   studentDisplayName,
+  students = [],
+  materials = [],
   completedCatalogLessonIds,
   onToggleCatalogLessonComplete,
   onScheduleLesson,
+  onAddMaterial,
+  onRemoveMaterial,
 }: CatalogBrowserProps) {
   const isStudentScoped = Boolean(allowedTrackIds && allowedTrackIds.length > 0)
 
@@ -517,6 +561,10 @@ export function CatalogBrowser({
         key={selectedLesson.id}
         lesson={selectedLesson}
         isTeacher={isTeacher}
+        studentId={studentId}
+        allowedTrackIds={allowedTrackIds}
+        students={students}
+        materials={materials}
         isCompleted={completedCatalogLessonIds.includes(selectedLesson.id)}
         nextInTrack={nextInTrack}
         onBack={() => setSelectedLessonId(null)}
@@ -526,6 +574,8 @@ export function CatalogBrowser({
           window.scrollTo({ top: 0, behavior: 'smooth' })
         }}
         onScheduleLesson={onScheduleLesson}
+        onAddMaterial={onAddMaterial}
+        onRemoveMaterial={onRemoveMaterial}
       />
     )
   }
@@ -744,6 +794,13 @@ export function CatalogBrowser({
         <div className="grid gap-4 md:grid-cols-2">
           {displayedLessons.map((lesson) => {
             const isCompleted = completedCatalogLessonIds.includes(lesson.id)
+            const matchedMats = getMaterialsForLesson(materials, lesson, {
+              isTeacher,
+              studentId,
+              assignedTrackIds: allowedTrackIds,
+            })
+            const lessonMatCount = matchedMats.exact.length + matchedMats.track.length
+
             return (
               <article
                 key={lesson.id}
@@ -751,13 +808,19 @@ export function CatalogBrowser({
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold text-white">
                         {lesson.code}
                       </span>
                       <span className="rounded-full bg-[var(--color-ivory-deep)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold text-[var(--color-ink)]">
                         {lesson.level}
                       </span>
+                      {lessonMatCount > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-terracotta-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-terracotta-dark)]">
+                          <FileText className="h-3 w-3" aria-hidden="true" />
+                          {lessonMatCount} PDF{lessonMatCount > 1 ? 's' : ''}
+                        </span>
+                      )}
                     </div>
 
                     {isCompleted && (

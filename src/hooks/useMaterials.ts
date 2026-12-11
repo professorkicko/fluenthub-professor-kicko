@@ -159,3 +159,51 @@ export function filterMaterialsForStudent(
     return false
   })
 }
+
+export function getMaterialsForLesson(
+  materials: LessonMaterial[],
+  lesson: { code: string; trackId: string },
+  opts: { isTeacher: boolean; studentId?: string; assignedTrackIds?: string[] },
+): { exact: LessonMaterial[]; track: LessonMaterial[] } {
+  const scoped = opts.isTeacher
+    ? materials
+    : filterMaterialsForStudent(materials, opts.studentId ?? '', opts.assignedTrackIds ?? [])
+
+  const normCode = lesson.code.trim().toUpperCase()
+  const exact: LessonMaterial[] = []
+  const track: LessonMaterial[] = []
+
+  for (const item of scoped) {
+    const itemCode = item.lessonCode?.trim().toUpperCase() ?? ''
+    if (itemCode && (itemCode === normCode || itemCode.startsWith(`${normCode}-`))) {
+      exact.push(item)
+    } else if (item.trackId === lesson.trackId) {
+      track.push(item)
+    }
+  }
+
+  return { exact, track }
+}
+
+export function getMaterialsForClassroom(
+  materials: LessonMaterial[],
+  room: { studentId?: string; studentIds?: string[]; trackIds: string[] },
+  opts: { isTeacher: boolean; studentId?: string; assignedTrackIds?: string[] },
+): LessonMaterial[] {
+  const scoped = opts.isTeacher
+    ? materials
+    : filterMaterialsForStudent(materials, opts.studentId ?? '', opts.assignedTrackIds ?? [])
+
+  return scoped.filter((item) => {
+    if (room.studentId && item.studentId === room.studentId) return true
+    if (room.studentIds && item.studentId && room.studentIds.includes(item.studentId)) return true
+    if (item.trackId && room.trackIds.includes(item.trackId)) {
+      // In a 1-on-1 room, don't leak another student's individual file that shares the track
+      if (room.studentId && item.studentId && item.studentId !== room.studentId) {
+        return false
+      }
+      return true
+    }
+    return false
+  })
+}

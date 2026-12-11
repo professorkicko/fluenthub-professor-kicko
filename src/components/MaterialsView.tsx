@@ -38,6 +38,7 @@ interface MaterialsViewProps {
   session: AuthSession | null
   students: StudentRecord[]
   materials: LessonMaterial[]
+  activeStudentTracks?: string[]
   onAddMaterial: (input: AddMaterialInput) => Promise<LessonMaterial>
   onRemoveMaterial: (id: string) => Promise<void>
   onRequireLogin: (role?: 'student' | 'teacher') => void
@@ -73,6 +74,7 @@ export function MaterialsView({
   session,
   students,
   materials,
+  activeStudentTracks,
   onAddMaterial,
   onRemoveMaterial,
   onRequireLogin,
@@ -116,7 +118,7 @@ export function MaterialsView({
       : filterMaterialsForStudent(
           materials,
           session.studentId ?? '',
-          session.assignedTrackIds ?? [],
+          activeStudentTracks ?? session.assignedTrackIds ?? [],
         )
 
     const q = search.trim().toLowerCase()
@@ -130,7 +132,7 @@ export function MaterialsView({
       }
       return true
     })
-  }, [session, isTeacher, materials, search, kindFilter, studentFilter])
+  }, [session, isTeacher, materials, activeStudentTracks, search, kindFilter, studentFilter])
 
   if (!session) {
     return (
@@ -492,7 +494,14 @@ export function MaterialsView({
               <select
                 id="material-form-student"
                 value={targetStudentId}
-                onChange={(event) => setTargetStudentId(event.target.value)}
+                onChange={(event) => {
+                  const nextId = event.target.value
+                  setTargetStudentId(nextId)
+                  const picked = students.find((s) => s.id === nextId)
+                  if (picked && picked.assignedTrackIds[0] && !targetTrackId) {
+                    setTargetTrackId(picked.assignedTrackIds[0])
+                  }
+                }}
                 className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 px-3.5 py-2.5 text-sm outline-none"
               >
                 <option value="">Qualquer aluno da trilha selecionada</option>
@@ -708,13 +717,23 @@ export function MaterialsView({
                       </span>
                     )}
                     {linkedStudent && (
-                      <span className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-2.5 py-0.5 text-[var(--color-ink)]">
-                        Aluno: {linkedStudent.name}
+                      <span className="rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 font-semibold text-[var(--color-forest)]">
+                        {material.teacherOnly
+                          ? `Guia para aula de: ${linkedStudent.name}`
+                          : `Visível no login de: ${linkedStudent.name} (@${linkedStudent.username})`}
                       </span>
                     )}
                     {linkedTrack && (
                       <span className="rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] px-2.5 py-0.5 text-[var(--color-slate-muted)]">
                         Trilha: {linkedTrack.codePrefix}
+                      </span>
+                    )}
+                    {isTeacher && material.storageType === 'local-file' && (
+                      <span
+                        title="Arquivos enviados pelo navegador ficam salvos apenas neste navegador até conectar o Supabase ou publicar na plataforma."
+                        className="rounded-full bg-[var(--color-ochre-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--color-ochre)]"
+                      >
+                        Salvo neste navegador
                       </span>
                     )}
                   </div>

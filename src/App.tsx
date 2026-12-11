@@ -156,6 +156,7 @@ export function App() {
       provider: hasCustom ? 'google-meet' : 'jitsi',
       customMeetingUrl: student.customMeetingUrl ?? '',
       trackIds: student.assignedTrackIds,
+      studentId: student.id,
       schedule: student.nextClass,
     })
     setClassroomViewKey((prev) => prev + 1)
@@ -173,6 +174,7 @@ export function App() {
       provider: group.provider,
       customMeetingUrl: group.customMeetingUrl ?? '',
       trackIds: [group.trackId],
+      studentIds: group.studentIds,
       schedule: group.schedule,
     })
     setClassroomViewKey((prev) => prev + 1)
@@ -262,14 +264,19 @@ export function App() {
             userRole={userRole}
             initialMode={lessonsMode}
             initialLineFilter={catalogLineFilter}
+            studentId={session?.role === 'student' ? session.studentId : undefined}
             allowedTrackIds={activeAllowedTracks}
             studentDisplayName={session?.role === 'student' ? session.displayName : undefined}
+            students={students}
+            materials={materials}
             completedLessonIds={progress.completedLessonIds}
             completedCatalogLessonIds={progress.completedCatalogLessonIds}
             onSelectLesson={setSelectedLessonId}
             onToggleLessonComplete={toggleLessonComplete}
             onToggleCatalogLessonComplete={toggleCatalogLessonComplete}
             onScheduleLesson={(draft) => handleOpenBooking(draft)}
+            onAddMaterial={addMaterial}
+            onRemoveMaterial={removeMaterial}
             onRequireLogin={handleOpenLogin}
           />
         )}
@@ -290,6 +297,8 @@ export function App() {
             session={session}
             students={students}
             groups={groups}
+            materials={materials}
+            activeStudentTracks={activeAllowedTracks}
             initialRoomTarget={initialClassroomTarget}
             onRequireLogin={handleOpenLogin}
             onAddGroup={addGroup}
@@ -305,6 +314,7 @@ export function App() {
             session={session}
             students={students}
             materials={materials}
+            activeStudentTracks={activeAllowedTracks}
             onAddMaterial={addMaterial}
             onRemoveMaterial={removeMaterial}
             onRequireLogin={handleOpenLogin}

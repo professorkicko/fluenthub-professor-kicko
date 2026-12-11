@@ -360,4 +360,33 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
     expect(screen.getByRole('alert')).toHaveTextContent(/acesso está bloqueado/i)
   })
+
+  it('shows a student their graphic PDFs both inside each lesson (outside class) and inside the live classroom (during class)', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // Login as Carolina
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'carolina')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'viagem2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    // 1) Outside class: open CVG-01 lesson and verify her Material da Aluna PDF is attached directly inside the lesson
+    await user.click(screen.getAllByRole('button', { name: /Abrir ficha/i })[0])
+    expect(
+      screen.getByText(/Lesson 01 · A little about me — Material da Aluna/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/English at the restaurant/i)).not.toBeInTheDocument()
+
+    // 2) During class: open Carolina's Live Classroom and switch to the PDFs side tab
+    await user.click(screen.getAllByRole('button', { name: /Sala ao Vivo/i })[0])
+    await user.click(screen.getAllByRole('button', { name: /Entrar na Sala ao Vivo/i })[0])
+    await user.click(screen.getByRole('tab', { name: /PDFs \(8\)/i }))
+    expect(
+      screen.getByText(/Lesson 01 · A little about me — Material da Aluna/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/English at the restaurant/i)).not.toBeInTheDocument()
+  })
 })

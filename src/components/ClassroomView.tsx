@@ -2,7 +2,10 @@ import {
   BookOpen,
   Check,
   Copy,
+  Download,
   ExternalLink,
+  Eye,
+  FileText,
   Link2,
   Lock,
   Mic,
@@ -13,6 +16,7 @@ import {
   Plus,
   Search,
   Share2,
+  Shield,
   Trash2,
   User,
   Users,
@@ -27,10 +31,12 @@ import {
   loadRoomNotes,
   saveRoomNotes,
 } from '../hooks/useClassrooms'
+import { getMaterialsForClassroom } from '../hooks/useMaterials'
 import type {
   AuthSession,
   ClassroomGroup,
   ClassroomProvider,
+  LessonMaterial,
   StudentCefrLevel,
   StudentRecord,
 } from '../types/learning'
@@ -41,7 +47,9 @@ import {
   buildStudentRoomSlug,
   isValidHttpUrl,
 } from '../utils/classroom'
+import { downloadLessonMaterial } from '../utils/materialStorage'
 import { speakEnglish } from '../utils/speech'
+import { MaterialPreviewModal } from './MaterialPreviewModal'
 
 export interface ActiveClassroomTarget {
   id: string
@@ -52,6 +60,8 @@ export interface ActiveClassroomTarget {
   provider: ClassroomProvider
   customMeetingUrl: string
   trackIds: string[]
+  studentId?: string
+  studentIds?: string[]
   schedule?: string
 }
 
@@ -59,6 +69,8 @@ interface ClassroomViewProps {
   session: AuthSession | null
   students: StudentRecord[]
   groups: ClassroomGroup[]
+  materials: LessonMaterial[]
+  activeStudentTracks?: string[]
   initialRoomTarget?: ActiveClassroomTarget | null
   onRequireLogin: (role?: 'student' | 'teacher') => void
   onAddGroup: (input: CreateClassroomGroupInput) => void
@@ -70,22 +82,40 @@ const LEVELS: StudentCefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1']
 
 function ActiveRoomStudio({
   room,
-  displayName,
+  session,
+  materials,
+  activeStudentTracks,
   onLeave,
 }: {
   room: ActiveClassroomTarget
-  displayName: string
+  session: AuthSession
+  materials: LessonMaterial[]
+  activeStudentTracks?: string[]
   onLeave: () => void
 }) {
   const [useEmbeddedJitsi, setUseEmbeddedJitsi] = useState<boolean>(
     room.provider === 'jitsi' || !isValidHttpUrl(room.customMeetingUrl),
   )
   const [showSidePanel, setShowSidePanel] = useState(true)
-  const [sideTab, setSideTab] = useState<'notes' | 'lessons'>('notes')
+  const [sideTab, setSideTab] = useState<'notes' | 'materials' | 'lessons'>('notes')
   const [notes, setNotes] = useState<string>(() => loadRoomNotes(room.id))
   const [notesCopied, setNotesCopied] = useState(false)
   const [inviteCopied, setInviteCopied] = useState(false)
   const [lessonSearch, setLessonSearch] = useState('')
+  const [previewMaterial, setPreviewMaterial] = useState<LessonMaterial | null>(null)
+
+  const displayName = session.displayName
+  const isTeacher = session.role === 'teacher'
+
+  const roomMaterials = useMemo(
+    () =>
+      getMaterialsForClassroom(materials, room, {
+        isTeacher,
+        studentId: session.studentId,
+        assignedTrackIds: activeStudentTracks ?? session.assignedTrackIds ?? [],
+      }),
+    [materials, room, isTeacher, session.studentId, session.assignedTrackIds, activeStudentTracks],
+  )
 
   const jitsiEmbedUrl = buildJitsiEmbedUrl(room.roomSlug, displayName)
   const externalUrl = buildExternalMeetingUrl(
@@ -290,11 +320,11 @@ function ActiveRoomStudio({
           )}
         </div>
 
-        {/* Live Whiteboard & Track Lessons Drawer */}
+        {/* Live Whiteboard, Materials & Track Lessons Drawer */}
         {showSidePanel && (
           <aside className="editorial-card flex h-[540px] flex-col rounded-3xl p-5 sm:h-[620px] lg:col-span-4">
             <div
-              className="grid grid-cols-2 rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] p-1"
+              className="grid grid-cols-3 rounded-full border border-[var(--color-hairline)] bg-[var(--color-ivory)] p-1"
               role="tablist"
               aria-label="Ferramentas da sala ao vivo"
             >
@@ -303,28 +333,42 @@ function ActiveRoomStudio({
                 role="tab"
                 aria-selected={sideTab === 'notes'}
                 onClick={() => setSideTab('notes')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                className={`inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold ${
                   sideTab === 'notes'
                     ? 'bg-[var(--color-ink)] text-white'
                     : 'text-[var(--color-slate-muted)]'
                 }`}
               >
-                <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
-                Quadro da aula
+                <NotebookPen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Quadro
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sideTab === 'materials'}
+                onClick={() => setSideTab('materials')}
+                className={`inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold ${
+                  sideTab === 'materials'
+                    ? 'bg-[var(--color-ink)] text-white'
+                    : 'text-[var(--color-slate-muted)]'
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                PDFs ({roomMaterials.length})
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={sideTab === 'lessons'}
                 onClick={() => setSideTab('lessons')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                className={`inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold ${
                   sideTab === 'lessons'
                     ? 'bg-[var(--color-ink)] text-white'
                     : 'text-[var(--color-slate-muted)]'
                 }`}
               >
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                Roteiro ({roomLessons.length})
+                <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Roteiro
               </button>
             </div>
 
@@ -362,6 +406,77 @@ function ActiveRoomStudio({
                   placeholder="Anote aqui expressões novas, pronúncia corrigida e tarefa da semana durante a aula ao vivo (salvo automaticamente)..."
                   className="mt-2.5 flex-1 resize-none rounded-2xl border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)]/50 p-3.5 text-sm leading-relaxed text-[var(--color-ink)] outline-none focus:border-[var(--color-terracotta)]"
                 />
+              </div>
+            ) : sideTab === 'materials' ? (
+              <div className="mt-4 flex flex-1 flex-col overflow-hidden">
+                <p className="text-xs font-semibold text-[var(--color-ink)]">
+                  Materiais gráficos disponíveis nesta sala
+                </p>
+                {roomMaterials.length === 0 ? (
+                  <p className="mt-4 rounded-xl bg-[var(--color-ivory)] p-4 text-xs leading-relaxed text-[var(--color-slate-muted)]">
+                    Nenhum material gráfico vinculado a este aluno/trilha ainda. Suba PDFs ou links
+                    na aba <strong>Materiais</strong> ou dentro de cada aula para abri-los aqui ao
+                    vivo.
+                  </p>
+                ) : (
+                  <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1">
+                    {roomMaterials.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-ivory)]/55 p-3"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {item.lessonCode && (
+                            <span className="rounded-full bg-[var(--color-ink)] px-2 py-0.5 font-[var(--font-mono)] text-[10px] font-semibold text-white">
+                              {item.lessonCode}
+                            </span>
+                          )}
+                          {item.teacherOnly && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[10px] font-semibold text-[#f6c478]">
+                              <Shield className="h-2.5 w-2.5" aria-hidden="true" />
+                              Professor
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1.5 text-xs font-semibold text-[var(--color-ink)]">
+                          {item.title}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {item.storageType === 'external-url' && item.externalUrl ? (
+                            <a
+                              href={item.externalUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--color-ink-soft)]"
+                            >
+                              Abrir link
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setPreviewMaterial(item)}
+                                className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--color-ink-soft)]"
+                              >
+                                <Eye className="h-3 w-3" aria-hidden="true" />
+                                Abrir PDF
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void downloadLessonMaterial(item)}
+                                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)]"
+                              >
+                                <Download className="h-3 w-3" aria-hidden="true" />
+                                Baixar
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="mt-4 flex flex-1 flex-col overflow-hidden">
@@ -414,6 +529,8 @@ function ActiveRoomStudio({
           </aside>
         )}
       </div>
+
+      <MaterialPreviewModal material={previewMaterial} onClose={() => setPreviewMaterial(null)} />
     </section>
   )
 }
@@ -422,6 +539,8 @@ export function ClassroomView({
   session,
   students,
   groups,
+  materials,
+  activeStudentTracks,
   initialRoomTarget = null,
   onRequireLogin,
   onAddGroup,
@@ -484,7 +603,9 @@ export function ClassroomView({
       <ActiveRoomStudio
         key={activeRoom.id}
         room={activeRoom}
-        displayName={session.displayName}
+        session={session}
+        materials={materials}
+        activeStudentTracks={activeStudentTracks}
         onLeave={() => setActiveRoom(null)}
       />
     )
@@ -504,6 +625,7 @@ export function ClassroomView({
       provider: hasCustom ? 'google-meet' : 'jitsi',
       customMeetingUrl: student.customMeetingUrl ?? '',
       trackIds: student.assignedTrackIds,
+      studentId: student.id,
       schedule: student.nextClass,
     })
   }
@@ -518,6 +640,7 @@ export function ClassroomView({
       provider: group.provider,
       customMeetingUrl: group.customMeetingUrl,
       trackIds: [group.trackId],
+      studentIds: group.studentIds,
       schedule: group.schedule,
     })
   }
