@@ -142,6 +142,10 @@ function CatalogLessonDetail({
 
     speakEnglish(phrase, speechRate, {
       onEnd: () => setSpeakingIndex((current) => (current === index ? null : current)),
+      onNoEnglishVoice: () =>
+        setAudioNotice(
+          'Nenhuma voz em inglês encontrada neste navegador (bloqueamos o áudio em português BR). Ative o pacote English (US) no Chrome/Edge ou grave sua voz real ao lado.',
+        ),
     })
   }
 

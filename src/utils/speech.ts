@@ -5,6 +5,7 @@ export interface SpeakOptions {
   voiceURI?: string
   onEnd?: () => void
   onError?: () => void
+  onNoEnglishVoice?: () => void
 }
 
 export interface EnglishVoiceOption {
@@ -19,8 +20,8 @@ const ACCENT_STORAGE_KEY = 'fluenthub_speech_accent_v1'
 const VOICE_URI_STORAGE_KEY = 'fluenthub_speech_voice_uri_v1'
 
 /**
- * macOS / Linux / legacy OS novelty, joke, or heavily robotic voices that
- * sound awful for English language learning and must never be auto-selected.
+ * Novelty, heavily robotic, or non-English (e.g., Portuguese) voice names that
+ * must NEVER be used to pronounce English lessons.
  */
 const BLOCKED_VOICE_PATTERNS = [
   'albert',
@@ -53,6 +54,16 @@ const BLOCKED_VOICE_PATTERNS = [
   'espeak',
   'mbrola',
   'festival',
+  // Explicitly guard against Portuguese voices even if mislabeled
+  'portugu',
+  'brazil',
+  'brasil',
+  'luciana',
+  'francisca',
+  'thalita',
+  'antonio',
+  'daniel (portuguese)',
+  'maria (portuguese)',
 ]
 
 const NEURAL_PREMIUM_PATTERNS = [
@@ -114,6 +125,15 @@ function scheduleTimer(fn: () => void, ms: number): void {
   activeTimers.push(id)
 }
 
+export function normalizeVoiceLang(lang: string): string {
+  return (lang || '').replace(/_/g, '-').trim()
+}
+
+export function isEnglishLang(lang: string): boolean {
+  const normalized = normalizeVoiceLang(lang).toLowerCase()
+  return normalized === 'en' || normalized.startsWith('en-')
+}
+
 export function isSpeechSupported(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -143,11 +163,11 @@ export function scoreEnglishVoice(
   voice: Pick<SpeechSynthesisVoice, 'name' | 'lang' | 'localService'>,
   preferredAccent: EnglishAccent = 'en-US',
 ): { score: number; quality: 'neural' | 'enhanced' | 'standard' } {
-  const lang = (voice.lang || '').replace('_', '-').toLowerCase()
-  if (!lang.startsWith('en')) {
+  if (!isEnglishLang(voice.lang)) {
     return { score: -1000, quality: 'standard' }
   }
 
+  const lang = normalizeVoiceLang(voice.lang).toLowerCase()
   const nameLower = (voice.name || '').toLowerCase()
   if (isBlockedVoiceName(nameLower)) {
     return { score: -500, quality: 'standard' }
@@ -194,7 +214,7 @@ export function selectBestEnglishVoice(
 
   if (preferredVoiceURI) {
     const exact = voices.find((v) => v.voiceURI === preferredVoiceURI)
-    if (exact && !isBlockedVoiceName(exact.name) && exact.lang.toLowerCase().startsWith('en')) {
+    if (exact && !isBlockedVoiceName(exact.name) && isEnglishLang(exact.lang)) {
       return exact
     }
   }
@@ -368,22 +388,35 @@ export function playRecordedAudioBlob(
   }
 }
 
-function waitForVoices(timeoutMs = 350): Promise<SpeechSynthesisVoice[]> {
+function waitForVoices(timeoutMs = 1200): Promise<SpeechSynthesisVoice[]> {
   if (!isSpeechSupported()) return Promise.resolve([])
   const existing = window.speechSynthesis.getVoices()
   if (existing.length > 0) return Promise.resolve(existing)
 
   return new Promise((resolve) => {
     let settled = false
+    const start = Date.now()
     const finish = () => {
       if (settled) return
       settled = true
       window.speechSynthesis.removeEventListener?.('voiceschanged', handleChange)
       resolve(window.speechSynthesis.getVoices())
     }
-    const handleChange = () => finish()
+    const handleChange = () => {
+      if (window.speechSynthesis.getVoices().length > 0) {
+        finish()
+      }
+    }
+    const poll = () => {
+      if (settled) return
+      if (window.speechSynthesis.getVoices().length > 0 || Date.now() - start >= timeoutMs) {
+        finish()
+        return
+      }
+      scheduleTimer(poll, 100)
+    }
     window.speechSynthesis.addEventListener?.('voiceschanged', handleChange)
-    scheduleTimer(finish, timeoutMs)
+    scheduleTimer(poll, 100)
   })
 }
 
@@ -412,6 +445,16 @@ export function speakEnglish(text: string, rate = 1, options?: SpeakOptions): bo
     if (runId !== activeRunId) return
 
     const chosenVoice = selectBestEnglishVoice(voices, accent, preferredVoiceURI)
+
+    // STRICT ENGLISH-ONLY LOCK:
+    // If the browser loaded voices and NONE of them are English (e.g., only pt-BR),
+    // REFUSE to play Portuguese-accented English and notify the UI instead.
+    if (voices.length > 0 && !chosenVoice) {
+      options?.onNoEnglishVoice?.()
+      options?.onEnd?.()
+      return
+    }
+
     let index = 0
 
     const speakNext = () => {
@@ -422,7 +465,7 @@ export function speakEnglish(text: string, rate = 1, options?: SpeakOptions): bo
       }
 
       const utterance = new SpeechSynthesisUtterance(segments[index])
-      utterance.lang = chosenVoice?.lang || accent
+      utterance.lang = chosenVoice ? normalizeVoiceLang(chosenVoice.lang) : accent
       utterance.rate = calibratedRate
       utterance.pitch = 1
       utterance.volume = 1
@@ -463,7 +506,7 @@ export function speakEnglish(text: string, rate = 1, options?: SpeakOptions): bo
         speakSequence(currentVoices)
       }
     } else {
-      void waitForVoices(350).then((loadedVoices) => {
+      void waitForVoices(1200).then((loadedVoices) => {
         speakSequence(loadedVoices)
       })
     }

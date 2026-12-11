@@ -56,6 +56,19 @@ describe('speech voice quality engine', () => {
     expect(chosenGb?.name).toBe('Google UK English Female')
   })
 
+  it('never selects Portuguese BR voices and supports Android en_US locale format', () => {
+    const onlyPortuguese = [
+      mockVoice('Google português do Brasil', 'pt-BR', false),
+      mockVoice('Microsoft Francisca Online (Natural) - Portuguese (Brazil)', 'pt-BR', false),
+      mockVoice('Luciana', 'pt_BR', true),
+    ]
+    expect(selectBestEnglishVoice(onlyPortuguese, 'en-US')).toBeNull()
+
+    const androidVoices = [...onlyPortuguese, mockVoice('English United States', 'en_US', true)]
+    const picked = selectBestEnglishVoice(androidVoices, 'en-US')
+    expect(picked?.lang).toBe('en_US')
+  })
+
   it('splits multi-sentence examples like Santero MUS-01 into natural breathing segments', () => {
     expect(splitIntoSpeakableSegments("My name is Alex. I'm a singer.")).toEqual([
       'My name is Alex.',

@@ -52,10 +52,14 @@ export function VoiceSettingsBar({ speechRate, onChangeSpeechRate }: VoiceSettin
     setPreferredVoiceURI(uri)
   }
 
+  const [noEnglishVoiceWarning, setNoEnglishVoiceWarning] = useState(false)
+
   const handleTestVoice = () => {
+    setNoEnglishVoiceWarning(false)
     speakEnglish('Hello! Welcome to your English practice.', speechRate, {
       accent,
       voiceURI: selectedVoiceURI || undefined,
+      onNoEnglishVoice: () => setNoEnglishVoiceWarning(true),
     })
   }
 
@@ -152,11 +156,22 @@ export function VoiceSettingsBar({ speechRate, onChangeSpeechRate }: VoiceSettin
         )}
       </div>
 
+      {noEnglishVoiceWarning && (
+        <p
+          role="alert"
+          className="rounded-xl bg-[var(--color-terracotta-soft)] px-3 py-2 text-[11px] font-medium text-[var(--color-terracotta-dark)]"
+        >
+          Nenhuma voz em inglês foi encontrada neste navegador (áudio em português BR bloqueado).
+          Use Google Chrome / Microsoft Edge com voz <strong>English (US)</strong> ativa ou grave a
+          voz real do professor.
+        </p>
+      )}
+
       {activeVoice && activeVoice.quality === 'standard' && (
         <p className="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-slate-muted)]">
           <Sparkles className="h-3 w-3 shrink-0 text-[var(--color-ochre)]" aria-hidden="true" />
-          Dica: para vozes neurais naturais, use Google Chrome ou Microsoft Edge (ou grave a voz
-          real do professor abaixo).
+          Dica: para vozes neurais naturais em inglês, use Google Chrome ou Microsoft Edge (ou grave
+          a voz real do professor abaixo).
         </p>
       )}
     </div>
