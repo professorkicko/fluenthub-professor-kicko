@@ -15,8 +15,9 @@ import { useMemo, useState } from 'react'
 import { CATALOG_LESSONS, type TeachingLineId } from '../data/catalog'
 import { LESSONS } from '../data/curriculum'
 import type { BookingDraft, CefrLevel, Lesson } from '../types/learning'
-import { speakEnglish } from '../utils/speech'
+import { speakEnglish, stopSpeaking } from '../utils/speech'
 import { CatalogBrowser } from './CatalogBrowser'
+import { VoiceSettingsBar } from './VoiceSettingsBar'
 
 export type LessonsSectionMode = 'studio' | 'catalog'
 
@@ -63,11 +64,15 @@ function LessonDetail({
   const [speakingId, setSpeakingId] = useState<string | null>(null)
 
   const handleSpeak = (id: string, text: string) => {
+    if (speakingId === id) {
+      stopSpeaking()
+      setSpeakingId(null)
+      return
+    }
     setSpeakingId(id)
-    speakEnglish(text, speechRate)
-    window.setTimeout(() => {
-      setSpeakingId((current) => (current === id ? null : current))
-    }, 1200)
+    speakEnglish(text, speechRate, {
+      onEnd: () => setSpeakingId((current) => (current === id ? null : current)),
+    })
   }
 
   const isAnswerCorrect = selectedOption === lesson.checkpoint.correctIndex
@@ -123,36 +128,7 @@ function LessonDetail({
               </p>
             </div>
 
-            <div
-              className="inline-flex items-center rounded-full border border-[var(--color-hairline)] bg-[var(--color-chalk)] p-1 text-xs font-medium"
-              role="group"
-              aria-label="Velocidade do áudio"
-            >
-              <button
-                id="audio-speed-normal"
-                type="button"
-                onClick={() => setSpeechRate(1)}
-                className={`rounded-full px-3 py-1.5 transition-colors ${
-                  speechRate === 1
-                    ? 'bg-[var(--color-ink)] text-white'
-                    : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-                }`}
-              >
-                1.0x Normal
-              </button>
-              <button
-                id="audio-speed-slow"
-                type="button"
-                onClick={() => setSpeechRate(0.75)}
-                className={`rounded-full px-3 py-1.5 transition-colors ${
-                  speechRate === 0.75
-                    ? 'bg-[var(--color-ink)] text-white'
-                    : 'text-[var(--color-slate-muted)] hover:text-[var(--color-ink)]'
-                }`}
-              >
-                0.75x Devagar
-              </button>
-            </div>
+            <VoiceSettingsBar speechRate={speechRate} onChangeSpeechRate={setSpeechRate} />
           </div>
 
           <div className="space-y-4">
@@ -470,6 +446,7 @@ export function LessonsView({
         <div className="mt-8">
           <CatalogBrowser
             initialLineFilter={initialLineFilter}
+            isTeacher={userRole === 'teacher'}
             allowedTrackIds={isStudentScoped ? (allowedTrackIds ?? []) : undefined}
             studentDisplayName={isStudentScoped ? studentDisplayName : undefined}
             completedCatalogLessonIds={completedCatalogLessonIds}
