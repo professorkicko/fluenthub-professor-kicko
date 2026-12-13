@@ -114,8 +114,8 @@ export const CATALOG_TRACKS: CatalogTrack[] = [
     title: 'English in Real Life · Conversação',
     levelRange: 'A2–B1',
     description:
-      '24 aulas em 3 livros para fluência espontânea no cotidiano, restaurantes, viagens, música e resolução de imprevistos.',
-    lessonCount: 24,
+      '32 aulas em 4 livros para fluência espontânea no cotidiano, restaurantes, viagens, música, expressão de opiniões e resolução de imprevistos.',
+    lessonCount: 32,
   },
   {
     id: 'conversacao-viagens-gastronomia',
@@ -2615,6 +2615,193 @@ export const CATALOG_LESSONS: CatalogLesson[] = [
     englishSamples: ['What I mean is… Although… Because…'],
     professorTip: 'Reformule quando não for compreendida.',
     reviewTask: 'Explique uma opinião de outra maneira.',
+  },
+  {
+    id: 'irl-25',
+    code: 'IRL-25',
+    lineId: 'real-life',
+    trackId: 'english-in-real-life',
+    trackTitle: 'English in Real Life · Conversação',
+    moduleTitle: 'Livro 4 — Aulas 25 a 32',
+    number: '25',
+    title: 'What Would You Do?',
+    level: 'B1',
+    objective:
+      'Comparar opções realistas e alternativas imaginadas usando First e Second Conditional.',
+    contentAndExamples:
+      'If the weather improves, we’ll go out. / If I lived near the ocean, I would swim every day. / If I were you, I’d call ahead.',
+    englishSamples: [
+      "If the weather improves, we'll go out.",
+      'If I lived near the ocean, I would swim every day.',
+      "If I were you, I'd call ahead.",
+    ],
+    professorTip:
+      'Use were para conselhos hipotéticos (If I were you, I’d book now) e treine contrações we’ll / I’d enfatizando a oração de resultado.',
+    reviewTask:
+      'Grave um plano de 60 segundos com duas condições reais (First Conditional) e duas situações imaginadas (Second Conditional).',
+  },
+  {
+    id: 'irl-26',
+    code: 'IRL-26',
+    lineId: 'real-life',
+    trackId: 'english-in-real-life',
+    trackTitle: 'English in Real Life · Conversação',
+    moduleTitle: 'Livro 4 — Aulas 25 a 32',
+    number: '26',
+    title: 'Making Better Choices',
+    level: 'B1',
+    objective:
+      'Refletir sobre decisões passadas e alternativas usando should have, could have e would have.',
+    contentAndExamples:
+      'I should have checked the menu. / We could have taken a taxi. / I would have helped, but I was away.',
+    englishSamples: [
+      'I should have checked the menu.',
+      'We could have taken a taxi.',
+      'I would have helped, but I was away.',
+    ],
+    professorTip:
+      'Pratique a fala conectada em should’ve e could’ve, diferenciando have de of na escrita e evitando tom acusatório.',
+    reviewTask:
+      'Escreva uma reflexão de seis linhas sobre uma decisão passada: o que aconteceu, duas alternativas e um plano para a próxima vez.',
+  },
+  {
+    id: 'irl-27',
+    code: 'IRL-27',
+    lineId: 'real-life',
+    trackId: 'english-in-real-life',
+    trackTitle: 'English in Real Life · Conversação',
+    moduleTitle: 'Livro 4 — Aulas 25 a 32',
+    number: '27',
+    title: 'Travel Problems',
+    level: 'B1',
+    objective:
+      'Narrar imprevistos de viagem em ordem cronológica clara com Past Simple e Past Perfect.',
+    contentAndExamples:
+      'I arrived at the gate at nine. / The plane had already left when I arrived. / After I checked in, I went to the gate.',
+    englishSamples: [
+      'I arrived at the gate at nine.',
+      'The plane had already left when I arrived.',
+      'After I checked in, I went to the gate.',
+    ],
+    professorTip:
+      'Quando a ordem cronológica já estiver clara, Past Simple basta; destaque already e o som /d/ de had na fala natural.',
+    reviewTask:
+      'Grave uma história de viagem com pelo menos quatro eventos no passado e dois eventos anteriores usando Past Perfect.',
+  },
+  {
+    id: 'irl-28',
+    code: 'IRL-28',
+    lineId: 'real-life',
+    trackId: 'english-in-real-life',
+    trackTitle: 'English in Real Life · Conversação',
+    moduleTitle: 'Livro 4 — Aulas 25 a 32',
+    number: '28',
+    title: 'A Dinner with Friends',
+    level: 'B1',
+    objective:
+      'Organizar um jantar, negociar quantidades com quantificadores e fazer pedidos educados.',
+    contentAndExamples:
+      'We have a few tomatoes but very little oil. / Do we have enough plates? / Would you mind bringing dessert?',
+    englishSamples: [
+      'We have a few tomatoes but very little oil.',
+      'Do we have enough plates?',
+      'Would you mind bringing dessert?',
+    ],
+    professorTip:
+      'Enough vem antes do substantivo; use could you + verbo base e would you mind + -ing com entonação polida.',
+    reviewTask:
+      'Envie uma mensagem de voz convidando um amigo para jantar, explicando o cardápio e pedindo dois itens educadamente.',
+  },
+  {
+    id: 'irl-29',
+    code: 'IRL-29',
+    lineId: 'real-life',
+    trackId: 'english-in-real-life',
+    trackTitle: 'English in Real Life · Conversação',
+    moduleTitle: 'Livro 4 — Aulas 25 a 32',
+    number: '29',
+    title: 'Music and Memories',
+    level: 'B1',
+    objective:
+      'Descrever hábitos antigos, estados passados e lembranças musicais com used to, would e Past Simple.',
+    contentAndExamples:
+      'I used to live near a record store. / Every Sunday, we would play music. / Last year, I went to a concert.',
+    englishSamples: [
+      'I used to live near a record store.',
+      'Every Sunday, we would play music.',
+      'Last year, I went to a concert.',
+    ],
+    professorTip:
+      'Use would apenas para ações repetidas no passado (nunca para estados estáveis como be shy) e contraste a pronúncia de used to /juːstə/.',
+    reviewTask:
+      'Grave uma lembrança musical contendo um estado passado (used to), dois hábitos repetidos e um evento específico no Past Simple.',
+  },
+  {
+    id: 'irl-30',
+    code: 'IRL-30',
+    lineId: 'real-life',
+    trackId: 'english-in-real-life',
+    trackTitle: 'English in Real Life · Conversação',
+    moduleTitle: 'Livro 4 — Aulas 25 a 32',
+    number: '30',
+    title: 'Expressing Opinions',
+    level: 'B1',
+    objective:
+      'Expressar opiniões, qualificar argumentos e discordar com respeito usando contraste e concessão.',
+    contentAndExamples:
+      'Although it costs more, I enjoy it. / It costs more. However, it saves time. / I see your point, but I prefer another option.',
+    englishSamples: [
+      'Although it costs more, I enjoy it.',
+      'It costs more. However, it saves time.',
+      'I see your point, but I prefer another option.',
+    ],
+    professorTip:
+      'Não use but na mesma frase que although; reconheça o ponto do outro antes de discordar e faça pausa breve após however.',
+    reviewTask:
+      'Escreva cerca de 100 palavras comparando duas opções com although, however e uma conclusão equilibrada.',
+  },
+  {
+    id: 'irl-31',
+    code: 'IRL-31',
+    lineId: 'real-life',
+    trackId: 'english-in-real-life',
+    trackTitle: 'English in Real Life · Conversação',
+    moduleTitle: 'Livro 4 — Aulas 25 a 32',
+    number: '31',
+    title: 'Everyday Misunderstandings',
+    level: 'B1',
+    objective:
+      'Esclarecer recados, confirmar informações e relatar falas usando Reported Speech (say, tell, ask).',
+    contentAndExamples: 'He said he was busy. / She told me to wait. / He asked if I was free.',
+    englishSamples: ['He said he was busy.', 'She told me to wait.', 'He asked if I was free.'],
+    professorTip:
+      'Perguntas relatadas usam ordem afirmativa (She asked where I was); enfatize as palavras corrigidas com tom polido de esclarecimento.',
+    reviewTask:
+      'Escreva um diálogo curto resolvendo um mal-entendido e depois relate a conversa em cinco frases usando Reported Speech.',
+  },
+  {
+    id: 'irl-32',
+    code: 'IRL-32',
+    lineId: 'real-life',
+    trackId: 'english-in-real-life',
+    trackTitle: 'English in Real Life · Conversação',
+    moduleTitle: 'Livro 4 — Aulas 25 a 32',
+    number: '32',
+    title: 'Conversation Challenge',
+    level: 'B1',
+    objective:
+      'Integrar as estruturas do Livro 4 em uma simulação completa e independente de conversação.',
+    contentAndExamples:
+      'If it rains, we’ll stay in. / I should have checked the time. / She asked me to bring dessert.',
+    englishSamples: [
+      "If it rains, we'll stay in.",
+      'I should have checked the time.',
+      'She asked me to bring dessert.',
+    ],
+    professorTip:
+      'Escolha as estruturas pelo sentido, repare mal-entendidos com perguntas de esclarecimento e observe ritmo e fluidez sem interromper cada erro.',
+    reviewTask:
+      'Grave um resumo de três minutos do plano final da simulação e escolha três metas pessoais de inglês para o Livro 5.',
   },
   {
     id: 'cvg-01',
