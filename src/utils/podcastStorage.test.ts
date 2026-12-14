@@ -38,4 +38,37 @@ describe('podcastStorage helpers', () => {
     expect(msg).toContain('CEFR B1')
     expect(buildPodcastWhatsAppUrl(ep)).toMatch(/^https:\/\/wa\.me\/\?text=/)
   })
+
+  it('includes all 12 official podcast episodes in sequence with unique IDs, titles, and MP3 paths', async () => {
+    const { BUNDLED_PODCAST_EPISODES, resolvePodcastAssetUrl } = await import('../data/podcasts')
+
+    expect(BUNDLED_PODCAST_EPISODES).toHaveLength(12)
+
+    const ids = new Set<string>()
+    const numbers = new Set<number>()
+    const paths = new Set<string>()
+    const titles = new Set<string>()
+
+    for (const ep of BUNDLED_PODCAST_EPISODES) {
+      expect(ids.has(ep.id)).toBe(false)
+      ids.add(ep.id)
+
+      expect(numbers.has(ep.episodeNumber)).toBe(false)
+      numbers.add(ep.episodeNumber)
+
+      expect(titles.has(ep.title)).toBe(false)
+      titles.add(ep.title)
+
+      expect(ep.storageType).toBe('bundled-asset')
+      expect(ep.assetPath).toMatch(/^podcast\/.*\.mp3$/)
+      expect(paths.has(ep.assetPath!)).toBe(false)
+      paths.add(ep.assetPath!)
+
+      expect(ep.fileSizeBytes).toBeGreaterThan(1_000_000)
+      expect(ep.durationLabel).toMatch(/^\d{2}:\d{2}$/)
+      expect(resolvePodcastAssetUrl(ep.assetPath!)).toMatch(/podcast\/.*\.mp3$/)
+    }
+
+    expect([...numbers].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+  })
 })
