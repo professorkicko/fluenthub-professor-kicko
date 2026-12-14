@@ -9,7 +9,30 @@ export type ClassroomGroupStatus = 'aberta' | 'em-andamento' | 'encerrada'
 export type UserRole = 'teacher' | 'student'
 
 export type NavigationTab =
-  'inicio' | 'aulas' | 'pratica' | 'sala' | 'materiais' | 'alunos' | 'progresso'
+  'inicio' | 'aulas' | 'podcast' | 'pratica' | 'sala' | 'materiais' | 'alunos' | 'progresso'
+
+export type PodcastLevel = 'Todos' | StudentCefrLevel
+
+export interface PodcastEpisode {
+  id: string
+  episodeNumber: number
+  season?: number
+  title: string
+  subtitle?: string
+  description: string
+  level: PodcastLevel
+  topic?: string
+  publishedAt: string
+  durationLabel?: string
+  storageType: 'bundled-asset' | 'external-url' | 'local-file'
+  assetPath?: string
+  externalUrl?: string
+  fileName?: string
+  fileSizeBytes?: number
+  mimeType?: string
+  highlights?: string[]
+  transcript?: string
+}
 
 export type MaterialKind = 'pdf' | 'image' | 'slides' | 'link' | 'html'
 

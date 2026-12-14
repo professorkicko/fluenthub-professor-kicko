@@ -7,12 +7,14 @@ import { LessonsView, type LessonsSectionMode } from './components/LessonsView'
 import { LoginModal } from './components/LoginModal'
 import { MaterialsView } from './components/MaterialsView'
 import { Navbar } from './components/Navbar'
+import { PodcastView } from './components/PodcastView'
 import { PracticeView, type PracticeMode } from './components/PracticeView'
 import { ProgressView } from './components/ProgressView'
 import { StudentsView } from './components/StudentsView'
 import type { TeachingLineId } from './data/catalog'
 import { useClassrooms } from './hooks/useClassrooms'
 import { useMaterials } from './hooks/useMaterials'
+import { usePodcasts } from './hooks/usePodcasts'
 import { useStudentProgress } from './hooks/useStudentProgress'
 import { useBookingConfig, useStudents } from './hooks/useStudents'
 import { WorksheetsProvider } from './hooks/useWorksheets'
@@ -32,6 +34,14 @@ export function App() {
 
   const { groups, addGroup, updateGroup, removeGroup } = useClassrooms()
   const { materials, addMaterial, removeMaterial } = useMaterials()
+  const {
+    episodes: podcastEpisodes,
+    listenedIds: podcastListenedIds,
+    addEpisode: addPodcastEpisode,
+    removeEpisode: removePodcastEpisode,
+    markListened: markPodcastListened,
+    toggleListened: togglePodcastListened,
+  } = usePodcasts()
 
   const [session, setSession] = useState<AuthSession | null>(() => {
     const loaded = loadSession()
@@ -280,6 +290,20 @@ export function App() {
               onAddMaterial={addMaterial}
               onRemoveMaterial={removeMaterial}
               onRequireLogin={handleOpenLogin}
+            />
+          )}
+
+          {activeTab === 'podcast' && (
+            <PodcastView
+              isTeacher={session?.role === 'teacher'}
+              episodes={podcastEpisodes}
+              listenedIds={podcastListenedIds}
+              onAddEpisode={addPodcastEpisode}
+              onRemoveEpisode={removePodcastEpisode}
+              onMarkListened={markPodcastListened}
+              onToggleListened={togglePodcastListened}
+              onOpenBooking={() => handleOpenBooking()}
+              onExploreFreeLessons={() => handleNavigate('aulas')}
             />
           )}
 
