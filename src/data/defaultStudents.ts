@@ -60,13 +60,14 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
     password: 'usawork2026',
     level: 'A1',
     goal: 'Comunicação cotidiana e preparação linguística para cidadania americana',
-    nextClass: 'A combinar · Volumes 1 a 3',
-    conditions: 'Particular · Inglês prático para trabalho nos EUA · 24 aulas',
-    notes: '24 aulas desenvolvidas (Volumes 1 a 3) com gramática, vocabulário e gabaritos.',
+    nextClass: 'A combinar · Volumes 1 a 4',
+    conditions: 'Particular · Inglês prático para trabalho nos EUA · 32 aulas (Volumes 1 a 4)',
+    notes:
+      '32 aulas desenvolvidas (Volumes 1 a 4 — Unidades 1 a 32) com livro do aluno, gramática, vocabulário e guia do professor.',
     status: 'ativo',
     source: 'preset',
     assignedTrackIds: ['vida-trabalho-eua'],
-    updatedAt: '2026-12-11T00:00:00.000Z',
+    updatedAt: '2026-12-14T00:00:00.000Z',
   },
   {
     id: 'student-santero',

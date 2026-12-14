@@ -85,14 +85,14 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
 
-  it('includes all 402 imported Google Drive materials across 11 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
+  it('includes all 406 imported Google Drive materials across 11 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
     const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
-    expect(DEFAULT_MATERIALS).toHaveLength(402)
+    expect(DEFAULT_MATERIALS).toHaveLength(406)
 
     const teacherOnlyFiles = DEFAULT_MATERIALS.filter((m) => m.teacherOnly)
     const studentFiles = DEFAULT_MATERIALS.filter((m) => !m.teacherOnly)
-    expect(studentFiles).toHaveLength(223)
-    expect(teacherOnlyFiles).toHaveLength(179)
+    expect(studentFiles).toHaveLength(226)
+    expect(teacherOnlyFiles).toHaveLength(180)
 
     const amandaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-amanda', [
       'higher-gastronomy',
@@ -132,9 +132,17 @@ describe('materialStorage & useMaterials helpers', () => {
     const dairVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-dair', [
       'vida-trabalho-eua',
     ])
-    expect(dairVisible).toHaveLength(81)
+    expect(dairVisible).toHaveLength(84)
+    expect(dairVisible.every((m) => m.studentId === 'student-dair')).toBe(true)
     expect(dairVisible.some((m) => m.category === 'vocabulario')).toBe(true)
     expect(dairVisible.some((m) => m.teacherOnly)).toBe(false)
+    expect(dairVisible.some((m) => m.fileName === 'Dair_Volume_4_Aluno.pdf')).toBe(true)
+    expect(dairVisible.some((m) => m.fileName === 'Dair_Volume_4_Gramatica_Exercicios.pdf')).toBe(
+      true,
+    )
+    expect(dairVisible.some((m) => m.fileName === 'Dair_Volume_4_Vocabulario.pdf')).toBe(true)
+    expect(dairVisible.some((m) => m.fileName === 'Dair_Volume_4_Professor.pdf')).toBe(false)
+    expect(teacherOnlyFiles.some((m) => m.fileName === 'Dair_Volume_4_Professor.pdf')).toBe(true)
 
     const pauloVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-paulo', [
       'engenharia-pesquisa',
