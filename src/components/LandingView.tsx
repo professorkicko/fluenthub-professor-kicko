@@ -6,6 +6,7 @@ import {
   Headphones,
   Lock,
   LogIn,
+  Radio,
   Sparkles,
 } from 'lucide-react'
 import heroStudioImg from '../assets/hero-studio.jpg'
@@ -16,6 +17,7 @@ import {
   type TeachingLineId,
 } from '../data/catalog'
 import { LESSONS } from '../data/curriculum'
+import { BUNDLED_PODCAST_EPISODES } from '../data/podcasts'
 import type { AuthSession, NavigationTab } from '../types/learning'
 
 interface LandingViewProps {
@@ -108,8 +110,44 @@ export function LandingView({
         </section>
       )}
 
+      {/* Top Weekly Podcast Spotlight Area (Above the Fold, Free for Everyone) */}
+      <section className="mx-auto max-w-6xl px-5 pt-6 sm:px-8 sm:pt-8">
+        <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-[var(--color-terracotta)]/25 bg-[var(--color-ink)] px-5 py-4 text-[var(--color-ivory)] shadow-[0_14px_34px_-22px_rgba(20,30,48,0.45)] sm:flex-row sm:items-center sm:px-7 sm:py-5">
+          <div className="flex items-start gap-3.5 sm:items-center">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-terracotta)] text-white">
+              <Radio className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-[var(--font-mono)] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f6c478]">
+                  Podcast Semanal · Acesso Livre &amp; Gratuito
+                </span>
+                <span className="rounded-full bg-white/12 px-2.5 py-0.5 font-[var(--font-mono)] text-[10px] font-semibold text-white">
+                  {BUNDLED_PODCAST_EPISODES.length} episódios no ar
+                </span>
+              </div>
+              <p className="text-sm font-medium text-white sm:text-[15px]">
+                Ouça as mini-aulas semanais do Professor Kicko direto no site — sem precisar de
+                login.
+              </p>
+            </div>
+          </div>
+
+          <button
+            id="top-podcast-banner-cta"
+            type="button"
+            onClick={() => onNavigate('podcast')}
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--color-terracotta)] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-terracotta-dark)] sm:text-sm"
+          >
+            <Headphones className="h-4 w-4" aria-hidden="true" />
+            Ouvir Podcast Semanal
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+
       {/* Editorial Hero */}
-      <section className="mx-auto max-w-6xl px-5 pt-10 sm:px-8 sm:pt-14">
+      <section className="mx-auto max-w-6xl px-5 pt-2 sm:px-8 sm:pt-4">
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="space-y-7 lg:col-span-6">
             <p className="font-[var(--font-mono)] text-xs font-medium uppercase tracking-[0.18em] text-[var(--color-terracotta)]">
@@ -137,6 +175,16 @@ export function LandingView({
               </button>
 
               <button
+                id="hero-cta-podcast"
+                type="button"
+                onClick={() => onNavigate('podcast')}
+                className="inline-flex items-center gap-2 rounded-full bg-[var(--color-forest)] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#144a3a]"
+              >
+                <Headphones className="h-4 w-4" aria-hidden="true" />
+                Podcast Semanal
+              </button>
+
+              <button
                 id="hero-cta-lessons"
                 type="button"
                 onClick={() => onNavigate('aulas')}
@@ -152,7 +200,7 @@ export function LandingView({
                 onClick={onStartQuiz}
                 className="inline-flex items-center gap-2 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-5 py-3.5 text-sm font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)]"
               >
-                <Headphones className="h-4 w-4 text-[var(--color-forest)]" aria-hidden="true" />
+                <Sparkles className="h-4 w-4 text-[var(--color-forest)]" aria-hidden="true" />
                 Testar meu nível agora
               </button>
             </div>

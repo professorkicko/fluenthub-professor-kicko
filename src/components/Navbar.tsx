@@ -39,8 +39,8 @@ export function Navbar({
 
   const navItems: { id: NavigationTab; label: string }[] = [
     { id: 'inicio', label: 'Início' },
+    { id: 'podcast', label: 'Podcast Semanal' },
     { id: 'aulas', label: session?.role === 'student' ? 'Minhas Aulas' : 'Trilhas & Aulas' },
-    { id: 'podcast', label: 'Podcast' },
     { id: 'pratica', label: 'Prática' },
     ...(session ? [{ id: 'sala' as const, label: 'Sala ao Vivo' }] : []),
     ...(session ? [{ id: 'materiais' as const, label: 'Materiais' }] : []),

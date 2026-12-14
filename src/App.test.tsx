@@ -594,8 +594,8 @@ describe('FluentHub — Professor Kicko', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    // 1) Visitor (not logged in) clicks Podcast in navbar -> opens immediately with ZERO login prompt and sees all 12 bundled episodes
-    await user.click(screen.getAllByRole('button', { name: /^Podcast$/i })[0])
+    // 1) Visitor (not logged in) clicks top Podcast Semanal banner button -> opens immediately with ZERO login prompt and sees all 12 bundled episodes
+    await user.click(screen.getByRole('button', { name: /Ouvir Podcast Semanal/i }))
     expect(
       screen.getByRole('heading', { name: /Podcast Semanal · Professor Kicko/i }),
     ).toBeInTheDocument()
@@ -613,7 +613,7 @@ describe('FluentHub — Professor Kicko', () => {
     await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
-    await user.click(screen.getAllByRole('button', { name: /^Podcast$/i })[0])
+    await user.click(screen.getAllByRole('button', { name: /^Podcast Semanal$/i })[0])
     await user.click(screen.getByRole('button', { name: /Publicar episódio/i }))
     await user.click(screen.getByRole('button', { name: /Link externo de áudio/i }))
 
