@@ -418,6 +418,35 @@ export function LandingView({
         </div>
       </section>
 
+      {/* Weekly Free Podcast Highlight */}
+      <section className="mx-auto max-w-6xl px-5 sm:px-8">
+        <div className="editorial-card flex flex-col items-start justify-between gap-6 rounded-3xl p-7 sm:p-10 lg:flex-row lg:items-center">
+          <div className="max-w-2xl space-y-2.5">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--color-terracotta-soft)] px-3 py-1 font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-terracotta-dark)]">
+              <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+              Podcast Semanal · Acesso Livre e Gratuito
+            </span>
+            <h2 className="text-2xl font-semibold text-[var(--color-ink)] sm:text-3xl">
+              Treine o ouvido toda semana com o Podcast do Professor Kicko.
+            </h2>
+            <p className="text-sm leading-relaxed text-[var(--color-slate-muted)] sm:text-base">
+              Episódios abertos para todos os visitantes do site — sem precisar de login — com
+              controle de velocidade (0.75x a 1.5x), avanço rápido e download gratuito.
+            </p>
+          </div>
+          <button
+            id="landing-open-podcast"
+            type="button"
+            onClick={() => onNavigate('podcast')}
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--color-ink)] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-terracotta)]"
+          >
+            <Headphones className="h-4 w-4" aria-hidden="true" />
+            Ouvir Podcast
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+
       {/* High-contrast Editorial Callout */}
       <section className="mx-auto max-w-6xl px-5 sm:px-8">
         <div className="rounded-3xl bg-[var(--color-ink)] px-7 py-12 text-[var(--color-ivory)] sm:px-12 sm:py-14">

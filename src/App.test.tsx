@@ -589,4 +589,51 @@ describe('FluentHub — Professor Kicko', () => {
       screen.getByText(/Teach for Fluency \(Guia do Professor & Gabaritos\)/i),
     ).toBeInTheDocument()
   })
+
+  it('provides open free access to the weekly Podcast section for all visitors and allows Teacher to publish episodes', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Visitor (not logged in) clicks Podcast in navbar -> opens immediately with ZERO login prompt
+    await user.click(screen.getAllByRole('button', { name: /^Podcast$/i })[0])
+    expect(
+      screen.getByRole('heading', { name: /Podcast Semanal · Professor Kicko/i }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Publicar episódio/i })).not.toBeInTheDocument()
+
+    // 2) Teacher logs in and publishes a new episode via external link
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /^Podcast$/i })[0])
+    await user.click(screen.getByRole('button', { name: /Publicar episódio/i }))
+    await user.click(screen.getByRole('button', { name: /Link externo de áudio/i }))
+
+    await user.type(
+      screen.getByLabelText(/Título do episódio/i),
+      'Episódio 01 — Pensando em Inglês',
+    )
+    await user.type(
+      screen.getByLabelText(/URL direta do áudio/i),
+      'https://example.com/podcast/ep-01.mp3',
+    )
+    await user.type(
+      screen.getByLabelText(/Descrição do episódio/i),
+      'Como sair da tradução mental no dia a dia.',
+    )
+    await user.click(screen.getByRole('button', { name: /Salvar episódio/i }))
+
+    expect(screen.getAllByText('Episódio 01 — Pensando em Inglês').length).toBeGreaterThan(0)
+
+    // 3) Teacher logs out -> visitor still accesses Podcast freely, sees the episode, can mark it listened, and sees NO teacher controls
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    expect(screen.getAllByText('Episódio 01 — Pensando em Inglês').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Publicar episódio/i })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Marcar ouvido/i }))
+    expect(screen.getByText('1/1')).toBeInTheDocument()
+  })
 })

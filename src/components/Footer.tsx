@@ -35,6 +35,13 @@ export function Footer({ session, onNavigate, onOpenBooking, onOpenLogin }: Foot
           </button>
           <button
             type="button"
+            onClick={() => onNavigate('podcast')}
+            className="transition-colors hover:text-white"
+          >
+            Podcast
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('pratica')}
             className="transition-colors hover:text-white"
           >
