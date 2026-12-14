@@ -57,6 +57,11 @@ export const GDRIVE_SOURCE_FILES = {
     label: 'Andreza — Livro 4 (Aulas 25 a 32)',
     folder: 'andreza_livro_4',
   },
+  dairVolume4: {
+    id: '1XmRkXtB0gMYgKshRFBldtVbaFItB63yD',
+    label: 'Dair Chocolate — Volume 4 (Unidades 25 a 32)',
+    folder: 'dair_volume_4',
+  },
 }
 
 const STUDENT_MAPPING = {
@@ -85,8 +90,9 @@ const STUDENT_MAPPING = {
     codePrefix: 'EUA',
     displayName: 'Dair (Chocolate)',
     referenceLevel: 'A1',
-    nextLessonLabel: 'Aula 25',
-    pendingSummary: '24 aulas completas (Volumes 1 a 3); continuação a partir da aula 25.',
+    nextLessonLabel: 'Aula 33',
+    pendingSummary:
+      '32 aulas completas (Volumes 1 a 4 — Unidades 1 a 32); continuação a partir da aula 33 (Volume 5).',
   },
   'ana-clara': {
     studentId: 'student-anaclara',
@@ -913,6 +919,209 @@ async function main() {
             'libstu-andreza-livro-4-vocabulario-pdf',
           ],
           teacherMaterialIds: ['libprof-andreza-livro-4-professor-pdf'],
+        })
+      }
+    }
+  }
+
+  // Preserve Dair Chocolate Volume 4 (Units 25 to 32) idempotently (Volume 3 is already in apoio-volume-3)
+  const dairVol4StudentDir = path.join(
+    REPO_ROOT,
+    'public',
+    'library',
+    'alunos',
+    'chocolate',
+    'volume-4',
+  )
+  const dairVol4TeacherDir = path.join(
+    REPO_ROOT,
+    'public',
+    'library',
+    'professor',
+    'chocolate',
+    'volume-4',
+  )
+  if (fs.existsSync(dairVol4StudentDir) && fs.existsSync(dairVol4TeacherDir)) {
+    const dairVol4Materials = [
+      {
+        id: 'libstu-chocolate-volume-4-aluno-pdf',
+        title: 'Dair (Chocolate) · Volume 4 (Unidades 25–32) — Livro do Aluno (PDF)',
+        description:
+          'Livro completo do aluno (English, One Step at a Time · Volume 4 · 32 páginas) com diálogos, oficinas visuais, exercícios e tarefas.',
+        kind: 'pdf',
+        category: 'aula-aluno',
+        storageType: 'bundled-asset',
+        assetPath: 'library/alunos/chocolate/volume-4/Dair_Volume_4_Aluno.pdf',
+        fileName: 'Dair_Volume_4_Aluno.pdf',
+        fileSizeBytes: fs.statSync(path.join(dairVol4StudentDir, 'Dair_Volume_4_Aluno.pdf')).size,
+        mimeType: 'application/pdf',
+        studentId: 'student-dair',
+        trackId: 'vida-trabalho-eua',
+        lessonCode: 'EUA-25–32',
+        unit: 'Volume 4',
+        teacherOnly: false,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-14T00:00:00.000Z',
+      },
+      {
+        id: 'libstu-chocolate-volume-4-gramatica-pdf',
+        title:
+          'Dair (Chocolate) · Volume 4 (Unidades 25–32) — Caderno de Gramática e Exercícios (PDF)',
+        description:
+          'Caderno de gramática e exercícios do aluno (Unidades 25 a 32 · 20 páginas) com passado simples, did/didn’t, going to, pedidos educados e trajetos.',
+        kind: 'pdf',
+        category: 'gramatica',
+        storageType: 'bundled-asset',
+        assetPath: 'library/alunos/chocolate/volume-4/Dair_Volume_4_Gramatica_Exercicios.pdf',
+        fileName: 'Dair_Volume_4_Gramatica_Exercicios.pdf',
+        fileSizeBytes: fs.statSync(
+          path.join(dairVol4StudentDir, 'Dair_Volume_4_Gramatica_Exercicios.pdf'),
+        ).size,
+        mimeType: 'application/pdf',
+        studentId: 'student-dair',
+        trackId: 'vida-trabalho-eua',
+        lessonCode: 'EUA-25–32',
+        unit: 'Volume 4',
+        teacherOnly: false,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-14T00:00:00.000Z',
+      },
+      {
+        id: 'libstu-chocolate-volume-4-vocabulario-pdf',
+        title: 'Dair (Chocolate) · Volume 4 (Unidades 25–32) — Caderno de Vocabulário (PDF)',
+        description:
+          'Caderno de vocabulário visual e prático do aluno (Unidades 25 a 32 · 20 páginas) com expressões de trabalho, loja, direções e duração.',
+        kind: 'pdf',
+        category: 'vocabulario',
+        storageType: 'bundled-asset',
+        assetPath: 'library/alunos/chocolate/volume-4/Dair_Volume_4_Vocabulario.pdf',
+        fileName: 'Dair_Volume_4_Vocabulario.pdf',
+        fileSizeBytes: fs.statSync(path.join(dairVol4StudentDir, 'Dair_Volume_4_Vocabulario.pdf'))
+          .size,
+        mimeType: 'application/pdf',
+        studentId: 'student-dair',
+        trackId: 'vida-trabalho-eua',
+        lessonCode: 'EUA-25–32',
+        unit: 'Volume 4',
+        teacherOnly: false,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-14T00:00:00.000Z',
+      },
+      {
+        id: 'libprof-chocolate-volume-4-professor-pdf',
+        title: 'Dair (Chocolate) · Volume 4 (Unidades 25–32) — Livro do Professor & Gabaritos',
+        description:
+          'Uso exclusivo do professor · Roteiros de 60 min, scripts de listening, respostas esperadas, gabaritos de gramática e vocabulário (40 páginas).',
+        kind: 'pdf',
+        category: 'guia-professor',
+        storageType: 'bundled-asset',
+        assetPath: 'library/professor/chocolate/volume-4/Dair_Volume_4_Professor.pdf',
+        fileName: 'Dair_Volume_4_Professor.pdf',
+        fileSizeBytes: fs.statSync(path.join(dairVol4TeacherDir, 'Dair_Volume_4_Professor.pdf'))
+          .size,
+        mimeType: 'application/pdf',
+        studentId: 'student-dair',
+        trackId: 'vida-trabalho-eua',
+        lessonCode: 'EUA-25–32-PROF',
+        unit: 'Volume 4',
+        teacherOnly: true,
+        sourceStatus: 'desenvolvida',
+        createdAt: '2026-12-14T00:00:00.000Z',
+      },
+    ]
+
+    const existingMatIds = new Set(importedMaterials.map((m) => m.id))
+    for (const mat of dairVol4Materials) {
+      if (!existingMatIds.has(mat.id)) {
+        importedMaterials.push(mat)
+        existingMatIds.add(mat.id)
+      }
+    }
+
+    const dairSupport = supportBySlug.get('chocolate')
+    if (dairSupport) {
+      for (const id of [
+        'libstu-chocolate-volume-4-aluno-pdf',
+        'libstu-chocolate-volume-4-gramatica-pdf',
+        'libstu-chocolate-volume-4-vocabulario-pdf',
+      ]) {
+        if (!dairSupport.studentIds.includes(id)) dairSupport.studentIds.push(id)
+      }
+      if (!dairSupport.teacherIds.includes('libprof-chocolate-volume-4-professor-pdf')) {
+        dairSupport.teacherIds.push('libprof-chocolate-volume-4-professor-pdf')
+      }
+    }
+
+    const dairVol4Lessons = [
+      [
+        25,
+        'I worked yesterday',
+        'Volume 4 — Contar uma atividade concluída no passado afirmativo (verbo + -ed).',
+      ],
+      [
+        26,
+        'Did you work yesterday?',
+        'Volume 4 — Perguntar e negar atividades passadas com did e didn’t + verbo base.',
+      ],
+      [
+        27,
+        'My plan for tomorrow',
+        'Volume 4 — Informar um plano simples para o futuro com I am going to + verbo.',
+      ],
+      [
+        28,
+        "I'd like white paint",
+        'Volume 4 — Fazer pedidos educados em uma loja e pedir o recibo com I’d like e Can I have...?.',
+      ],
+      [
+        29,
+        'How do I get there?',
+        'Volume 4 — Entender e confirmar um trajeto curto usando Go straight, Turn right/left e next to.',
+      ],
+      [
+        30,
+        'How long will it take?',
+        'Volume 4 — Perguntar e informar duração estimada diferenciando horário (at) e duração (about).',
+      ],
+      [
+        31,
+        'A little about my past',
+        'Volume 4 — Falar da própria origem (I was born in...) e confirmar ou soletrar informações.',
+      ],
+      [
+        32,
+        'Yesterday, today, tomorrow',
+        'Volume 4 — Integrar passado (repaired), presente (checking) e plano futuro (going to paint).',
+      ],
+    ]
+    const existingLessonIds = new Set(importedLessons.map((l) => l.id))
+    for (const [num, title, objective] of dairVol4Lessons) {
+      const padded = String(num).padStart(2, '0')
+      const id = `lib-chocolate-aula-${padded}`
+      if (!existingLessonIds.has(id)) {
+        importedLessons.push({
+          id,
+          code: `EUA-${padded}`,
+          studentSlug: 'chocolate',
+          studentId: 'student-dair',
+          studentName: 'Dair (Chocolate)',
+          trackId: 'vida-trabalho-eua',
+          lessonNumber: num,
+          paddedNumber: padded,
+          unit: 'Volume 4',
+          title,
+          level: 'A1',
+          objective,
+          status: 'desenvolvida',
+          rawStatus: 'importado do Google Drive (Volume 4)',
+          notes:
+            'Inclui Livro do Aluno, Caderno de Gramática e Exercícios, Caderno de Vocabulário e Livro do Professor com gabaritos.',
+          studentMaterialIds: [
+            'libstu-chocolate-volume-4-aluno-pdf',
+            'libstu-chocolate-volume-4-gramatica-pdf',
+            'libstu-chocolate-volume-4-vocabulario-pdf',
+          ],
+          teacherMaterialIds: ['libprof-chocolate-volume-4-professor-pdf'],
         })
       }
     }

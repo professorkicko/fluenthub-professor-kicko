@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { CATALOG_LESSONS, CATALOG_TRACKS, TEACHING_LINES } from './catalog'
 
 describe('Professor Kicko Planned Catalog', () => {
-  it('contains all 443 planned lessons across 17 tracks and 6 teaching lines', () => {
+  it('contains all 451 planned lessons across 17 tracks and 6 teaching lines', () => {
     expect(TEACHING_LINES).toHaveLength(6)
     expect(CATALOG_TRACKS).toHaveLength(17)
-    expect(CATALOG_LESSONS).toHaveLength(443)
+    expect(CATALOG_LESSONS).toHaveLength(451)
   })
 
   it('has unique lesson codes and valid track references', () => {
@@ -25,6 +25,7 @@ describe('Professor Kicko Planned Catalog', () => {
     const intCount = CATALOG_LESSONS.filter((l) => l.trackId === 'gravado-intermediario').length
     const avaCount = CATALOG_LESSONS.filter((l) => l.trackId === 'gravado-avancado').length
     const andrezaCount = CATALOG_LESSONS.filter((l) => l.trackId === 'english-in-real-life').length
+    const dairCount = CATALOG_LESSONS.filter((l) => l.trackId === 'vida-trabalho-eua').length
     const gastroCount = CATALOG_LESSONS.filter((l) => l.trackId === 'higher-gastronomy').length
     const pharmacyCount = CATALOG_LESSONS.filter((l) => l.trackId === 'english-one-episode').length
     const curiositiesCount = CATALOG_LESSONS.filter(
@@ -35,6 +36,7 @@ describe('Professor Kicko Planned Catalog', () => {
     expect(intCount).toBe(40)
     expect(avaCount).toBe(40)
     expect(andrezaCount).toBe(32)
+    expect(dairCount).toBe(32)
     expect(gastroCount).toBe(84)
     expect(pharmacyCount).toBe(80)
     expect(curiositiesCount).toBe(50)

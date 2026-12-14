@@ -144,8 +144,8 @@ export const CATALOG_TRACKS: CatalogTrack[] = [
     title: 'Vida & Trabalho nos EUA · Construção e Manutenção',
     levelRange: 'A1',
     description:
-      '24 aulas em 3 volumes de comunicação funcional com clientes, ferramentas, medidas, orçamentos e agenda.',
-    lessonCount: 24,
+      '32 aulas em 4 volumes de comunicação funcional com clientes, ferramentas, medidas, passado, planos, trajetos e história pessoal.',
+    lessonCount: 32,
   },
   {
     id: 'english-one-episode',
@@ -3517,6 +3517,197 @@ export const CATALOG_LESSONS: CatalogLesson[] = [
     ],
     professorTip: 'Priorize autonomia oral.',
     reviewTask: 'Simule um atendimento completo.',
+  },
+  {
+    id: 'eua-25',
+    code: 'EUA-25',
+    lineId: 'foundations',
+    trackId: 'vida-trabalho-eua',
+    trackTitle: 'Vida & Trabalho nos EUA · Construção e Manutenção',
+    moduleTitle: 'Volume 4 — Passado, planos, trajetos e autonomia',
+    number: '25',
+    title: 'I worked yesterday',
+    level: 'A1',
+    objective: 'Contar uma atividade concluída no passado afirmativo (verbo + -ed).',
+    contentAndExamples:
+      'I worked yesterday. / I painted the wall. / I repaired the door. / I finished the job.',
+    englishSamples: [
+      'I worked yesterday.',
+      'I painted the wall.',
+      'I repaired the door.',
+      'I finished the job.',
+    ],
+    professorTip:
+      'Não acrescente was antes de worked; modele worked e finished sem sílaba extra, enquanto painted tem uma sílaba final extra.',
+    reviewTask:
+      'Grave duas frases no passado com atividades reais ou fictícias (worked, painted, repaired, finished).',
+  },
+  {
+    id: 'eua-26',
+    code: 'EUA-26',
+    lineId: 'foundations',
+    trackId: 'vida-trabalho-eua',
+    trackTitle: 'Vida & Trabalho nos EUA · Construção e Manutenção',
+    moduleTitle: 'Volume 4 — Passado, planos, trajetos e autonomia',
+    number: '26',
+    title: 'Did you work yesterday?',
+    level: 'A1',
+    objective: 'Perguntar e negar atividades passadas com did e didn’t + verbo base.',
+    contentAndExamples:
+      "Did you work yesterday? / Yes, I did. / No, I didn't. / I didn't paint the wall.",
+    englishSamples: [
+      'Did you work yesterday?',
+      'Yes, I did.',
+      "No, I didn't.",
+      "I didn't paint the wall.",
+    ],
+    professorTip:
+      'Depois de did ou didn’t, o verbo volta à forma base (Did you paint? / I didn’t paint — nunca painted). Deixe a negativa clara.',
+    reviewTask:
+      'Grave uma pergunta com Did you...? e duas respostas: uma afirmativa e uma negativa.',
+  },
+  {
+    id: 'eua-27',
+    code: 'EUA-27',
+    lineId: 'foundations',
+    trackId: 'vida-trabalho-eua',
+    trackTitle: 'Vida & Trabalho nos EUA · Construção e Manutenção',
+    moduleTitle: 'Volume 4 — Passado, planos, trajetos e autonomia',
+    number: '27',
+    title: 'My plan for tomorrow',
+    level: 'A1',
+    objective: 'Informar um plano simples para o futuro com I am going to + verbo.',
+    contentAndExamples:
+      "I'm going to buy paint. / I'm going to repair the door. / What are you going to do tomorrow? / I'm going to work tomorrow.",
+    englishSamples: [
+      "I'm going to buy paint.",
+      "I'm going to repair the door.",
+      'What are you going to do tomorrow?',
+      "I'm going to work tomorrow.",
+    ],
+    professorTip:
+      'Mantenha am na frase (I am / I’m going to + verbo base). Divida em dois blocos (I’m going to / buy paint) sem exigir redução coloquial.',
+    reviewTask:
+      'Grave dois planos simples para amanhã usando I’m going to... e a palavra tomorrow.',
+  },
+  {
+    id: 'eua-28',
+    code: 'EUA-28',
+    lineId: 'foundations',
+    trackId: 'vida-trabalho-eua',
+    trackTitle: 'Vida & Trabalho nos EUA · Construção e Manutenção',
+    moduleTitle: 'Volume 4 — Passado, planos, trajetos e autonomia',
+    number: '28',
+    title: "I'd like white paint",
+    level: 'A1',
+    objective: 'Fazer pedidos educados em uma loja e pedir o recibo com I’d like e Can I have...?.',
+    contentAndExamples:
+      "I'd like white paint, please. / I'd like a paintbrush. / Can I have the receipt, please? / How much is it?",
+    englishSamples: [
+      "I'd like white paint, please.",
+      "I'd like a paintbrush.",
+      'Can I have the receipt, please?',
+      'How much is it?',
+    ],
+    professorTip:
+      'Use a paintbrush, mas white paint sem artigo a (material). Em receipt, o p não é pronunciado; modele I’d like em bloco.',
+    reviewTask: 'Grave um pedido curto de compra em loja incluindo please e thank you.',
+  },
+  {
+    id: 'eua-29',
+    code: 'EUA-29',
+    lineId: 'foundations',
+    trackId: 'vida-trabalho-eua',
+    trackTitle: 'Vida & Trabalho nos EUA · Construção e Manutenção',
+    moduleTitle: 'Volume 4 — Passado, planos, trajetos e autonomia',
+    number: '29',
+    title: 'How do I get there?',
+    level: 'A1',
+    objective:
+      'Entender e confirmar um trajeto curto usando Go straight, Turn right/left e next to.',
+    contentAndExamples:
+      "Where is the hardware store? / Go straight. / Turn right. / It's next to the bank.",
+    englishSamples: [
+      'Where is the hardware store?',
+      'Go straight.',
+      'Turn right.',
+      "It's next to the bank.",
+    ],
+    professorTip:
+      'Instruções começam com o verbo (Go / Turn). Diferencie right de left por gesto e mapa; em straight, evite vogal extra no início.',
+    reviewTask:
+      'Pratique o trajeto do mapa da oficina visual e grave duas instruções mais uma pergunta de confirmação.',
+  },
+  {
+    id: 'eua-30',
+    code: 'EUA-30',
+    lineId: 'foundations',
+    trackId: 'vida-trabalho-eua',
+    trackTitle: 'Vida & Trabalho nos EUA · Construção e Manutenção',
+    moduleTitle: 'Volume 4 — Passado, planos, trajetos e autonomia',
+    number: '30',
+    title: 'How long will it take?',
+    level: 'A1',
+    objective:
+      'Perguntar e informar duração estimada diferenciando horário (at) e duração (about).',
+    contentAndExamples:
+      'How long will it take? / About one hour. / About two hours. / About thirty minutes.',
+    englishSamples: [
+      'How long will it take?',
+      'About one hour.',
+      'About two hours.',
+      'About thirty minutes.',
+    ],
+    professorTip:
+      'Hour começa com som de vogal (h mudo). Compare horário (At two p.m.) com duração (About two hours); about suaviza a estimativa.',
+    reviewTask: 'Grave três estimativas fictícias de duração com about (hour, hours, minutes).',
+  },
+  {
+    id: 'eua-31',
+    code: 'EUA-31',
+    lineId: 'foundations',
+    trackId: 'vida-trabalho-eua',
+    trackTitle: 'Vida & Trabalho nos EUA · Construção e Manutenção',
+    moduleTitle: 'Volume 4 — Passado, planos, trajetos e autonomia',
+    number: '31',
+    title: 'A little about my past',
+    level: 'A1',
+    objective: 'Falar da própria origem (I was born in...) e confirmar ou soletrar informações.',
+    contentAndExamples:
+      "I was born in Brazil. / Where were you born? / I don't remember. / Could you spell that, please?",
+    englishSamples: [
+      'I was born in Brazil.',
+      'Where were you born?',
+      "I don't remember.",
+      'Could you spell that, please?',
+    ],
+    professorTip:
+      'Aprenda I was born / Where were you born? como bloco com in + cidade ou país. Modele born e Brazil com tonicidade clara.',
+    reviewTask: 'Grave duas frases sobre origem (país e cidade natal) e pratique soletrar o nome.',
+  },
+  {
+    id: 'eua-32',
+    code: 'EUA-32',
+    lineId: 'foundations',
+    trackId: 'vida-trabalho-eua',
+    trackTitle: 'Vida & Trabalho nos EUA · Construção e Manutenção',
+    moduleTitle: 'Volume 4 — Passado, planos, trajetos e autonomia',
+    number: '32',
+    title: 'Yesterday, today, tomorrow',
+    level: 'A1',
+    objective: 'Integrar passado (repaired), presente (checking) e plano futuro (going to paint).',
+    contentAndExamples:
+      "I repaired the door yesterday. / I'm checking it now. / I'm going to paint it tomorrow. / First, I need to buy paint.",
+    englishSamples: [
+      'I repaired the door yesterday.',
+      "I'm checking it now.",
+      "I'm going to paint it tomorrow.",
+      'First, I need to buy paint.',
+    ],
+    professorTip:
+      'Destaque yesterday, now e tomorrow com pausa breve entre as três frases; priorize clareza na sequência temporal.',
+    reviewTask:
+      'Grave uma conversa simulada de até um minuto integrando passado, agora, plano futuro e um pedido de confirmação.',
   },
   {
     id: 'far-01',

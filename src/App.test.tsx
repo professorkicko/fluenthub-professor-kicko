@@ -137,10 +137,10 @@ describe('FluentHub — Professor Kicko', () => {
     expect(saved[0].username).toBe('pedro')
     expect(saved[0].password).toMatch(/^pedr\d{4}$/)
 
-    // Teacher opens Trilhas & Aulas and has exclusive access to all 443 lessons
+    // Teacher opens Trilhas & Aulas and has exclusive access to all 451 lessons
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(443\)/i }))
-    expect(screen.getByText(/443 aulas em 17 trilhas/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(451\)/i }))
+    expect(screen.getByText(/451 aulas em 17 trilhas/i)).toBeInTheDocument()
 
     const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
     await user.type(searchInput, 'HACCP')
@@ -400,13 +400,13 @@ describe('FluentHub — Professor Kicko', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    // 1) Teacher logs in and inspects Biblioteca Didática (133)
+    // 1) Teacher logs in and inspects Biblioteca Didática (141)
     await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
     await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(133\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(141\)/i }))
 
     // Teacher sees planning PDFs and switches to Santero's 12 developed lessons
     expect(
@@ -581,12 +581,66 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(133\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(141\)/i }))
     // Andreza is the first student selected by default
     const teacherOpenButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
     await user.click(teacherOpenButtons[24])
     expect(
       screen.getByText(/Teach for Fluency \(Guia do Professor & Gabaritos\)/i),
+    ).toBeInTheDocument()
+  })
+
+  it('adds Dair Volume 4 (Unidades 25–32) preserving Aulas 1–24 without duplicating Volume 3 and isolates Teacher Book', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Log in as Dair (Chocolate) -> sees all 32 lessons (Volumes 1–3 preserved + Volume 4 Unidades 25–32)
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'dair')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'usawork2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(32\)/i }))
+    expect(
+      screen.getByText(/Suas aulas com material original \(32 desenvolvidas\)/i),
+    ).toBeInTheDocument()
+    // Preserved Lesson 01 & 24 + new Volume 4 Lessons 25 & 32
+    expect(screen.getAllByText(/A complete conversation/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/I worked yesterday/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Yesterday, today, tomorrow/i).length).toBeGreaterThan(0)
+
+    // Open Unit 25 (index 24) -> verifies Aluno, Gramática, Vocabulário PDFs and ZERO Teacher Book leak
+    const openButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
+    expect(openButtons).toHaveLength(32)
+    await user.click(openButtons[24])
+
+    expect(
+      screen.getByText(/Volume 4 \(Unidades 25–32\) — Livro do Aluno \(PDF\)/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Volume 4 \(Unidades 25–32\) — Caderno de Gramática e Exercícios \(PDF\)/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Volume 4 \(Unidades 25–32\) — Caderno de Vocabulário \(PDF\)/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Livro do Professor & Gabaritos/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Uso exclusivo do professor/i)).not.toBeInTheDocument()
+
+    // 2) Log out and log in as Professor Kicko -> sees Dair's private Volume 4 Teacher Book & Answer Keys
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(141\)/i }))
+    await user.click(screen.getByRole('button', { name: /Dair \(Chocolate\)/i }))
+    const teacherOpenButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
+    expect(teacherOpenButtons).toHaveLength(32)
+    await user.click(teacherOpenButtons[24])
+    expect(
+      screen.getByText(/Volume 4 \(Unidades 25–32\) — Livro do Professor & Gabaritos/i),
     ).toBeInTheDocument()
   })
 
