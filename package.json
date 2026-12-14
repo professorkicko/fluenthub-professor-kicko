@@ -18,7 +18,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.90.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
