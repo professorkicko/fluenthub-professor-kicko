@@ -85,14 +85,14 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
 
-  it('includes all 426 imported Google Drive materials across 12 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
+  it('includes all 429 imported Google Drive materials across 12 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
     const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
-    expect(DEFAULT_MATERIALS).toHaveLength(426)
+    expect(DEFAULT_MATERIALS).toHaveLength(429)
 
     const teacherOnlyFiles = DEFAULT_MATERIALS.filter((m) => m.teacherOnly)
     const studentFiles = DEFAULT_MATERIALS.filter((m) => !m.teacherOnly)
     expect(studentFiles).toHaveLength(243)
-    expect(teacherOnlyFiles).toHaveLength(183)
+    expect(teacherOnlyFiles).toHaveLength(186)
 
     const danielaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-daniela', [
       'mentoria-b1-b2',
@@ -105,7 +105,25 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(danielaVisible.some((m) => m.fileName === '04_Vocabulary_Expressions.pdf')).toBe(true)
     expect(danielaVisible.some((m) => m.fileName === '09_Progress_Assessment.pdf')).toBe(true)
     expect(danielaVisible.some((m) => m.fileName === 'index.html')).toBe(true)
+    expect(danielaVisible.some((m) => m.fileName === '02_Teacher_Book.pdf')).toBe(false)
+    expect(danielaVisible.some((m) => m.fileName === '08_Audio_Transcripts.pdf')).toBe(false)
+    expect(danielaVisible.some((m) => m.fileName === '10_Assessment_Key.pdf')).toBe(false)
     expect(danielaVisible.some((m) => m.fileName === 'professor.html')).toBe(false)
+    expect(
+      teacherOnlyFiles.some(
+        (m) => m.studentId === 'student-daniela' && m.fileName === '02_Teacher_Book.pdf',
+      ),
+    ).toBe(true)
+    expect(
+      teacherOnlyFiles.some(
+        (m) => m.studentId === 'student-daniela' && m.fileName === '08_Audio_Transcripts.pdf',
+      ),
+    ).toBe(true)
+    expect(
+      teacherOnlyFiles.some(
+        (m) => m.studentId === 'student-daniela' && m.fileName === '10_Assessment_Key.pdf',
+      ),
+    ).toBe(true)
     expect(
       teacherOnlyFiles.some(
         (m) => m.studentId === 'student-daniela' && m.fileName === 'professor.html',
