@@ -8,12 +8,15 @@ import {
   FileUp,
   Hand,
   Highlighter,
+  Lock,
   MessageCircle,
   MessageSquarePlus,
   PenTool,
   Plus,
+  RotateCcw,
   Send,
   Shield,
+  Sparkles,
   Trash2,
   Type,
   Undo2,
@@ -24,6 +27,8 @@ import {
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CATALOG_LESSONS } from '../data/catalog'
+import { IMPORTED_LIBRARY_LESSONS } from '../data/importedLibrary'
 import type {
   LessonMaterial,
   StudentRecord,
@@ -32,6 +37,11 @@ import type {
   WorksheetSubmission,
   WorksheetTextAnnotation,
 } from '../types/learning'
+import {
+  buildModuleExercises,
+  buildModuleQuizForDidacticUnit,
+  makeModuleKey,
+} from '../utils/moduleAutoCorrection'
 import { exportAnnotatedPdf } from '../utils/pdfExport'
 import {
   buildSmoothSvgPath,
@@ -40,6 +50,7 @@ import {
   serializeWorksheetPackage,
   useWorksheetsContext,
 } from '../utils/worksheetHelpers'
+import { type ActiveModuleQuizConfig, ModuleAutoCorrectionModal } from './ModuleAutoCorrectionModal'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -666,8 +677,53 @@ export function InteractivePdfWorkbook({
   const [showSidePanel, setShowSidePanel] = useState<boolean>(true)
   const [exportingPdf, setExportingPdf] = useState<boolean>(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [confirmResetCopy, setConfirmResetCopy] = useState<boolean>(false)
+  const [activeModuleQuiz, setActiveModuleQuiz] = useState<ActiveModuleQuizConfig | null>(null)
 
   const importInputRef = useRef<HTMLInputElement | null>(null)
+
+  // Resolve matching end-of-module auto-correction quiz for this PDF's unit/track
+  const resolvedModuleQuiz = useMemo(() => {
+    const trackId = material.trackId
+    if (!trackId) return null
+
+    // 1) Try Didactic Library lessons linked to this material or same track + unit
+    const directLinked = IMPORTED_LIBRARY_LESSONS.filter((l) =>
+      l.studentMaterialIds.includes(material.id),
+    )
+    const unitTitle = material.unit || directLinked[0]?.unit
+    if (unitTitle) {
+      const unitLessons = IMPORTED_LIBRARY_LESSONS.filter(
+        (l) => l.trackId === trackId && l.unit === unitTitle,
+      )
+      if (unitLessons.length > 0) {
+        const built = buildModuleQuizForDidacticUnit(trackId, unitTitle, unitLessons)
+        if (built.questions.length > 0) return built
+      }
+    }
+
+    // 2) Fallback to Catalog lessons in the same track (matching moduleTitle or lessonCode)
+    const trackLessons = CATALOG_LESSONS.filter((l) => l.trackId === trackId)
+    if (trackLessons.length === 0) return null
+    const matchedLesson = material.lessonCode
+      ? trackLessons.find((l) => l.code.toUpperCase() === material.lessonCode?.toUpperCase())
+      : undefined
+    const targetModuleTitle = matchedLesson?.moduleTitle ?? trackLessons[0].moduleTitle
+    const moduleLessons = trackLessons.filter((l) => l.moduleTitle === targetModuleTitle)
+    const questions = buildModuleExercises(trackId, targetModuleTitle, moduleLessons)
+    if (questions.length === 0) return null
+    return {
+      moduleKey: makeModuleKey(trackId, targetModuleTitle),
+      moduleTitle: targetModuleTitle,
+      lessonCodes: moduleLessons.map((l) => l.code),
+      questions,
+    }
+  }, [material.id, material.trackId, material.unit, material.lessonCode])
+
+  const savedModuleAssessment =
+    ctx && targetStudentId && resolvedModuleQuiz
+      ? ctx.getModuleAssessment(targetStudentId, resolvedModuleQuiz.moduleKey)
+      : undefined
 
   // Reload state when teacher switches to a different student's worksheet
   const handleSelectTargetStudent = (nextStudentId: string) => {
@@ -679,6 +735,7 @@ export function InteractivePdfWorkbook({
     setTeacherGrade(loaded?.teacherGrade ?? '')
     setTeacherFeedback(loaded?.teacherFeedback ?? '')
     setSelectedAnnotationId(null)
+    setConfirmResetCopy(false)
   }
 
   // Load PDF document via pdfjs-dist
@@ -1355,6 +1412,19 @@ export function InteractivePdfWorkbook({
         {/* Right: Student Answer Sheet OR Teacher Grading Studio */}
         {showSidePanel && (
           <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-t border-[var(--color-hairline)] bg-[var(--color-chalk)] p-4 lg:w-88 lg:border-l lg:border-t-0">
+            {/* Master Bank Immutability & Individual Privacy Guarantee */}
+            <div className="rounded-2xl border border-[var(--color-forest)]/25 bg-[var(--color-forest-soft)]/50 px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--color-ink)]">
+              <p className="inline-flex items-center gap-1 font-[var(--font-mono)] text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-forest)]">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                Original intacto no banco · Cópia individual
+              </p>
+              <p className="mt-0.5 text-[var(--color-slate-muted)]">
+                Suas respostas ficam salvas na cópia exclusiva de{' '}
+                <strong className="text-[var(--color-ink)]">{targetStudentName}</strong> (acesso
+                somente deste aluno e do Professor Kicko). O PDF original nunca é alterado.
+              </p>
+            </div>
+
             {/* Teacher Student Picker */}
             {isTeacher && students.length > 0 && (
               <div className="rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-ivory)]/70 p-3.5">
@@ -1364,7 +1434,7 @@ export function InteractivePdfWorkbook({
                 </p>
                 <label className="mt-2 block space-y-1">
                   <span className="text-xs font-semibold text-[var(--color-ink)]">
-                    Caderno do aluno
+                    Cópia individual do aluno
                   </span>
                   <select
                     aria-label="Selecionar aluno para corrigir"
@@ -1372,11 +1442,15 @@ export function InteractivePdfWorkbook({
                     onChange={(event) => handleSelectTargetStudent(event.target.value)}
                     className="w-full rounded-xl border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] outline-none"
                   >
-                    {students.map((student) => (
-                      <option key={student.id} value={student.id}>
-                        {student.name} ({student.level})
-                      </option>
-                    ))}
+                    {students.map((student) => {
+                      const hasCopy = Boolean(ctx?.getSubmission(student.id, material.id))
+                      return (
+                        <option key={student.id} value={student.id}>
+                          {student.name} ({student.level}){' '}
+                          {hasCopy ? '· ✓ com respostas' : '· em branco'}
+                        </option>
+                      )
+                    })}
                   </select>
                 </label>
               </div>
@@ -1401,6 +1475,61 @@ export function InteractivePdfWorkbook({
                     : 'Em andamento'}
               </span>
             </div>
+
+            {/* End-of-Module Auto-Correction Launcher */}
+            {resolvedModuleQuiz && targetStudentId && (
+              <div className="rounded-2xl border border-[var(--color-terracotta)]/30 bg-[var(--color-terracotta-soft)]/45 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1 font-[var(--font-mono)] text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-terracotta-dark)]">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    Autocorreção do Módulo
+                  </p>
+                  {savedModuleAssessment && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        savedModuleAssessment.passed
+                          ? 'bg-[var(--color-forest)] text-white'
+                          : 'bg-[#c23b22] text-white'
+                      }`}
+                    >
+                      {savedModuleAssessment.scorePercent}%
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs font-semibold text-[var(--color-ink)]">
+                  {resolvedModuleQuiz.moduleTitle}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[var(--color-slate-muted)]">
+                  {savedModuleAssessment
+                    ? `${savedModuleAssessment.correctCount}/${savedModuleAssessment.totalQuestions} acertos · ${savedModuleAssessment.totalQuestions - savedModuleAssessment.correctCount} erro(s) destacados.`
+                    : `Ao terminar o módulo, o sistema corrige automaticamente e mostra cada erro com explicação.`}
+                </p>
+                <button
+                  id="pdf-open-module-autocorrect"
+                  type="button"
+                  onClick={() =>
+                    setActiveModuleQuiz({
+                      studentId: targetStudentId,
+                      studentName: targetStudentName,
+                      trackId: material.trackId ?? '',
+                      moduleKey: resolvedModuleQuiz.moduleKey,
+                      moduleTitle: resolvedModuleQuiz.moduleTitle,
+                      lessonCodes: resolvedModuleQuiz.lessonCodes,
+                      questions: resolvedModuleQuiz.questions,
+                      initialView: savedModuleAssessment ? 'report' : 'quiz',
+                    })
+                  }
+                  className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--color-ink)] px-3.5 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[var(--color-terracotta)]"
+                >
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  {savedModuleAssessment
+                    ? isTeacher
+                      ? `Ver erros de ${targetStudentName}`
+                      : 'Ver erros / Refazer autocorreção'
+                    : 'Fazer autocorreção do módulo'}
+                </button>
+              </div>
+            )}
 
             {/* Student View of Teacher's Grading Result */}
             {!isTeacher && currentStatus === 'corrigido' && (
@@ -1683,9 +1812,74 @@ export function InteractivePdfWorkbook({
                 </div>
               </div>
             )}
+
+            {/* Reset ONLY this student's personal copy (Original PDF remains 100% intact) */}
+            {(annotations.length > 0 || strokes.length > 0 || notebookText.trim().length > 0) && (
+              <div className="border-t border-[var(--color-hairline)] pt-2.5">
+                {!confirmResetCopy ? (
+                  <button
+                    id="pdf-reset-student-copy"
+                    type="button"
+                    onClick={() => setConfirmResetCopy(true)}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--color-hairline)] px-3 py-1.5 text-[11px] font-medium text-[var(--color-slate-muted)] hover:border-[#c23b22]/40 hover:text-[#c23b22]"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    Limpar cópia de {targetStudentName} (recomeçar do original)
+                  </button>
+                ) : (
+                  <div className="space-y-1.5 rounded-xl border border-[#c23b22]/30 bg-[#fff5f2] p-2.5 text-[11px]">
+                    <p className="font-semibold text-[#9c2814]">
+                      Limpar apenas a cópia de {targetStudentName}? O PDF original continua intacto
+                      no banco.
+                    </p>
+                    <div className="flex gap-1.5">
+                      <button
+                        id="pdf-reset-student-copy-confirm"
+                        type="button"
+                        onClick={() => {
+                          if (ctx && targetStudentId) {
+                            ctx.resetStudentCopy(targetStudentId, material.id)
+                          }
+                          setAnnotations([])
+                          setStrokes([])
+                          setNotebookText('')
+                          setTeacherGrade('')
+                          setTeacherFeedback('')
+                          setSelectedAnnotationId(null)
+                          setConfirmResetCopy(false)
+                          showToast(
+                            `Cópia de ${targetStudentName} reiniciada a partir do PDF original intacto.`,
+                          )
+                        }}
+                        className="rounded-full bg-[#c23b22] px-3 py-1 font-semibold text-white"
+                      >
+                        Sim, limpar cópia
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetCopy(false)}
+                        className="rounded-full border border-[var(--color-hairline-strong)] bg-white px-3 py-1 font-semibold text-[var(--color-ink)]"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </aside>
         )}
       </div>
+
+      <ModuleAutoCorrectionModal
+        key={
+          activeModuleQuiz
+            ? `${activeModuleQuiz.studentId}-${activeModuleQuiz.moduleKey}`
+            : 'closed'
+        }
+        config={activeModuleQuiz}
+        onClose={() => setActiveModuleQuiz(null)}
+      />
     </div>
   )
 }

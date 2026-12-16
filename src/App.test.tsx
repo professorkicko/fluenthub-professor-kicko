@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { STORAGE_KEY, getProgressStorageKey } from './hooks/useStudentProgress'
 import { STUDENTS_STORAGE_KEY } from './hooks/useStudents'
-import { DEFAULT_TEACHER_PIN } from './services/authService'
+import { DEFAULT_TEACHER_PIN, buildStudentAccessLink } from './services/authService'
 
 describe('FluentHub — Professor Kicko', () => {
   beforeEach(() => {
@@ -133,14 +133,14 @@ describe('FluentHub — Professor Kicko', () => {
 
     await user.click(screen.getByRole('button', { name: /Importar 1 aluno\(s\)/i }))
     const saved = JSON.parse(window.localStorage.getItem(STUDENTS_STORAGE_KEY) ?? '[]')
-    expect(saved).toHaveLength(12)
+    expect(saved).toHaveLength(13)
     expect(saved[0].username).toBe('pedro')
     expect(saved[0].password).toMatch(/^pedr\d{4}$/)
 
-    // Teacher opens Trilhas & Aulas and has exclusive access to all 451 lessons
+    // Teacher opens Trilhas & Aulas and has exclusive access to all 467 lessons
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(451\)/i }))
-    expect(screen.getByText(/451 aulas em 17 trilhas/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(467\)/i }))
+    expect(screen.getByText(/467 aulas em 18 trilhas/i)).toBeInTheDocument()
 
     const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
     await user.type(searchInput, 'HACCP')
@@ -406,7 +406,7 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(141\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(157\)/i }))
 
     // Teacher sees planning PDFs and switches to Santero's 12 developed lessons
     expect(
@@ -581,7 +581,7 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(141\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(157\)/i }))
     // Andreza is the first student selected by default
     const teacherOpenButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
     await user.click(teacherOpenButtons[24])
@@ -634,7 +634,7 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(141\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(157\)/i }))
     await user.click(screen.getByRole('button', { name: /Dair \(Chocolate\)/i }))
     const teacherOpenButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
     expect(teacherOpenButtons).toHaveLength(32)
@@ -694,5 +694,143 @@ describe('FluentHub — Professor Kicko', () => {
 
     await user.click(screen.getByRole('button', { name: /Marcar ouvido/i }))
     expect(screen.getByText('1/13')).toBeInTheDocument()
+  })
+
+  it('delivers Maria Mining & Engineering (B2 & C1) with MP3 listening player, module auto-correction error report, and strict PRIVATE Teacher Book isolation', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Maria logs in with her individual credentials
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'maria')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'mining2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(12\)/i }))
+    expect(
+      screen.getByText(/Suas aulas com material original \(12 desenvolvidas\)/i),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(/Nível B2 — Mining & Engineering/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Nível C1 — Mining & Engineering/i).length).toBeGreaterThan(0)
+
+    // 2) Run End-of-Module Auto-Correction for B2, submit an intentional wrong answer, and verify error highlighting + explanations
+    await user.click(
+      screen.getByRole('button', {
+        name: /Fazer autocorreção \(Nível B2 — Mining & Engineering\)/i,
+      }),
+    )
+    const firstInput = screen.queryByLabelText(/Resposta da questão 1/i)
+    if (firstInput) {
+      await user.type(firstInput, 'wrong answer')
+    }
+    await user.click(screen.getByRole('button', { name: /Corrigir agora e mostrar erros/i }))
+    expect(screen.getAllByText(/Erro encontrado/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Explicação do Professor Kicko:/i).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Refazer apenas os erros/i })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Fechar autocorreção/i }))
+
+    // 3) Open Unit 01 (B2) -> sees official MP3 listening player, Student Book, Practice Workbook, Grammar Book, and ZERO Teacher Book PRIVATE
+    const openButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
+    expect(openButtons).toHaveLength(12)
+    await user.click(openButtons[0])
+
+    const audioEl = screen.getByLabelText(/Player de áudio B2_01_Listening\.mp3/i)
+    expect(audioEl).toHaveAttribute('src', expect.stringContaining('B2_01_Listening.mp3'))
+    expect(
+      screen.getByText(/B2 English for Mining & Engineering — Student’s Book/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/B2 English for Mining & Engineering — Practice Workbook/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/B2 English for Mining & Engineering — Grammar Book/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Teacher’s Book PRIVATE/i)).not.toBeInTheDocument()
+
+    // 4) Log out -> log in as Danilo -> Danilo sees Unit 1 + Unit 2 (8 lessons) and ZERO Maria auto-corrections or PDFs
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'danilo')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'roadie2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(8\)/i }))
+    expect(screen.getAllByText(/Unit 2 – Backstage Equipment/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Instruments & Accessories/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Find the Gear/i).length).toBeGreaterThan(0)
+
+    await user.click(screen.getAllByRole('button', { name: /^Materiais$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Minhas Atividades \(0\)/i }))
+    expect(screen.queryByText(/Maria/i)).not.toBeInTheDocument()
+
+    // 5) Log out -> log in as Professor Kicko -> sees Maria's saved auto-correction in Students/Correções AND Maria's PRIVATE Teacher Books
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    expect(
+      screen.getByText(/0 PDF\(s\) salvos · 1 módulo\(s\) autocorrigido\(s\)/i),
+    ).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(157\)/i }))
+    await user.click(screen.getByRole('button', { name: /^Maria/i }))
+    expect(
+      screen.getByText(/B2 English for Mining & Engineering — Teacher’s Book PRIVATE/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/C1 English for Mining & Engineering — Teacher’s Book PRIVATE/i),
+    ).toBeInTheDocument()
+  })
+
+  it('auto-authenticates a newly created student via #acesso direct link on a fresh device and strips the hash', async () => {
+    const user = userEvent.setup()
+    const directUrl = buildStudentAccessLink({
+      id: 'student-custom-lucas',
+      name: 'Lucas Ferreira',
+      username: 'lucasferreira',
+      password: 'lucas2026',
+      level: 'A2',
+      goal: 'Inglês para viagens e trabalho',
+      nextClass: 'Terças 19h',
+      conditions: 'Particular',
+      notes: '',
+      status: 'ativo',
+      source: 'manual',
+      assignedTrackIds: ['english-for-travel'],
+      updatedAt: '2026-12-16T00:00:00.000Z',
+    })
+    const hashOnly = `#${directUrl.split('#')[1] ?? ''}`
+    window.history.replaceState({}, '', `/${hashOnly}`)
+
+    render(<App />)
+
+    // Student is logged in automatically and lands straight on their own lessons
+    expect(screen.getByText(/Acesso individual · Lucas Ferreira/i)).toBeInTheDocument()
+    expect(window.location.hash).toBe('')
+
+    // Even after logging out, Lucas can log back in manually with case-insensitive password on this device
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.type(screen.getByLabelText(/Login do aluno/i), '@LucasFerreira')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'LUCAS2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+    expect(screen.getByText(/Acesso individual · Lucas Ferreira/i)).toBeInTheDocument()
+  })
+
+  it('allows logging in seamlessly even if a user types student/teacher credentials on the opposite tab', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // Student accidentally clicks "Acesso do Professor" and types Maria's credentials
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    const teacherIdInput = screen.getByLabelText(/Login do professor/i)
+    await user.clear(teacherIdInput)
+    await user.type(teacherIdInput, 'Maria')
+    await user.type(screen.getByLabelText(/Senha do professor/i), 'Mining2026')
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    expect(screen.getByText(/Acesso individual · Maria/i)).toBeInTheDocument()
   })
 })

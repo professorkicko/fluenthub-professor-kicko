@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   BookMarked,
   BookOpen,
   Calendar,
@@ -12,13 +13,14 @@ import {
   FileCode2,
   FileText,
   GraduationCap,
+  Headphones,
   Layers,
   Lock,
   Shield,
   Sparkles,
   Volume2,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CATALOG_LESSONS } from '../data/catalog'
 import { DIDACTIC_LESSON_AUDIO_OVERRIDES } from '../data/didacticAudioSamples'
 import {
@@ -29,10 +31,16 @@ import {
 } from '../data/importedLibrary'
 import { CATALOG_LESSON_XP } from '../hooks/useStudentProgress'
 import type { BookingDraft, LessonMaterial, MaterialCategory } from '../types/learning'
-import { downloadLessonMaterial, formatFileSize } from '../utils/materialStorage'
+import {
+  downloadLessonMaterial,
+  formatFileSize,
+  resolveMaterialAssetUrl,
+} from '../utils/materialStorage'
+import { buildModuleQuizForDidacticUnit, makeModuleKey } from '../utils/moduleAutoCorrection'
 import { speakEnglish, stopSpeaking } from '../utils/speech'
 import { useWorksheetsContext } from '../utils/worksheetHelpers'
 import { MaterialPreviewModal } from './MaterialPreviewModal'
+import { type ActiveModuleQuizConfig, ModuleAutoCorrectionModal } from './ModuleAutoCorrectionModal'
 import { VoiceSettingsBar } from './VoiceSettingsBar'
 
 interface DidacticLibraryViewProps {
@@ -234,6 +242,8 @@ function DidacticLessonDetail({
   const [speechRate, setSpeechRate] = useState(1)
   const [speakingSample, setSpeakingSample] = useState<string | null>(null)
   const [audioNotice, setAudioNotice] = useState<string | null>(null)
+  const [listeningRate, setListeningRate] = useState(1)
+  const listeningAudioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
     return () => {
@@ -251,7 +261,9 @@ function DidacticLessonDetail({
         .filter((m): m is LessonMaterial => Boolean(m))
     : []
 
-  const mainLessonFiles = studentFiles.filter((m) => m.category === 'aula-aluno')
+  const mainLessonFiles = studentFiles.filter(
+    (m) => m.category === 'aula-aluno' || m.category === 'livro-apoio',
+  )
   const grammarFiles = studentFiles.filter((m) => m.category === 'gramatica')
   const vocabFiles = studentFiles.filter((m) => m.category === 'vocabulario')
 
@@ -344,6 +356,70 @@ function DidacticLessonDetail({
           {lesson.objective}
         </p>
       </header>
+
+      {/* 04 · Official Unit Listening Audio Player (MP3 Dialogue) */}
+      {lesson.listeningAudio && (
+        <section className="rounded-3xl border border-[var(--color-forest)]/30 bg-[var(--color-forest-soft)]/50 p-6 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-forest)] text-white">
+                <Headphones className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-forest)]">
+                  04 · Reading &amp; Listening · Áudio Oficial da Unidade (MP3)
+                </p>
+                <h3 className="text-lg font-semibold text-[var(--color-ink)]">
+                  {lesson.listeningAudio.title}
+                </h3>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[0.75, 0.9, 1, 1.15].map((rate) => (
+                <button
+                  key={rate}
+                  type="button"
+                  onClick={() => {
+                    setListeningRate(rate)
+                    if (listeningAudioRef.current) {
+                      listeningAudioRef.current.playbackRate = rate
+                    }
+                  }}
+                  className={`rounded-full px-2.5 py-1 font-[var(--font-mono)] text-[11px] font-semibold transition-colors ${
+                    listeningRate === rate
+                      ? 'bg-[var(--color-forest)] text-white'
+                      : 'border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]'
+                  }`}
+                >
+                  {rate}x
+                </button>
+              ))}
+              <a
+                href={resolveMaterialAssetUrl(lesson.listeningAudio.assetPath)}
+                download={lesson.listeningAudio.fileName}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3 py-1 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Baixar MP3
+              </a>
+            </div>
+          </div>
+
+          <audio
+            ref={listeningAudioRef}
+            controls
+            preload="metadata"
+            aria-label={`Player de áudio ${lesson.listeningAudio.fileName}`}
+            src={resolveMaterialAssetUrl(lesson.listeningAudio.assetPath)}
+            className="mt-4 w-full"
+          />
+          <p className="mt-2 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
+            Arquivo original: {lesson.listeningAudio.fileName} · Ouça primeiro sem ler a transcrição
+            e responda no Student’s Book / Practice Workbook abaixo.
+          </p>
+        </section>
+      )}
 
       {/* Primary Original Lesson Material (PDF / HTML) */}
       <section className="editorial-card rounded-2xl p-6 sm:p-7">
@@ -598,6 +674,7 @@ export function DidacticLibraryView({
   onToggleCatalogLessonComplete,
   onScheduleLesson,
 }: DidacticLibraryViewProps) {
+  const worksheetCtx = useWorksheetsContext()
   const availableSummaries = useMemo(() => {
     if (isTeacher) return IMPORTED_STUDENT_SUMMARIES
     return IMPORTED_STUDENT_SUMMARIES.filter((s) => s.studentId === studentId)
@@ -611,6 +688,7 @@ export function DidacticLibraryView({
   >('ALL')
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null)
   const [previewMaterial, setPreviewMaterial] = useState<LessonMaterial | null>(null)
+  const [activeModuleQuiz, setActiveModuleQuiz] = useState<ActiveModuleQuizConfig | null>(null)
 
   const activeSummary =
     availableSummaries.find((s) => s.studentSlug === selectedSlug) ?? availableSummaries[0] ?? null
@@ -881,113 +959,239 @@ export function DidacticLibraryView({
         </div>
       )}
 
-      {/* Developed Lessons Grid (Sequential Numerical Order) */}
-      {visibleDeveloped.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {visibleDeveloped.map((lesson) => {
-            const isCompleted = completedCatalogLessonIds.includes(lesson.id)
-            const sFiles = lesson.studentMaterialIds
-              .map((id) => materialsById.get(id))
-              .filter((m): m is LessonMaterial => Boolean(m))
-            const tCount = isTeacher ? lesson.teacherMaterialIds.length : 0
+      {/* Developed Lessons Grouped by Module / Unit with End-of-Module Auto-Correction */}
+      {visibleDeveloped.length > 0 && activeSummary && (
+        <div className="space-y-8">
+          {(() => {
+            const groups: { unit: string; lessons: ImportedLibraryLesson[] }[] = []
+            for (const lesson of visibleDeveloped) {
+              const last = groups[groups.length - 1]
+              if (last && last.unit === lesson.unit) {
+                last.lessons.push(lesson)
+              } else {
+                groups.push({ unit: lesson.unit, lessons: [lesson] })
+              }
+            }
 
-            return (
-              <article
-                key={lesson.id}
-                className="editorial-card editorial-card-interactive flex flex-col justify-between rounded-2xl p-5"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold text-white">
-                        {lesson.code}
-                      </span>
-                      <span className="rounded-full bg-[var(--color-ivory-deep)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold text-[var(--color-ink)]">
-                        {lesson.level}
-                      </span>
-                      {lesson.status === 'revisar' ? (
-                        <span className="rounded-full bg-[var(--color-ochre-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ochre)]">
-                          Revisar
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-[var(--color-forest-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-forest)]">
-                          PDF pronto
-                        </span>
-                      )}
-                    </div>
+            const effectiveStudentId = isTeacher
+              ? activeSummary.studentId
+              : (studentId ?? activeSummary.studentId)
+            const effectiveStudentName = isTeacher
+              ? activeSummary.displayName
+              : (studentDisplayName ?? activeSummary.displayName)
 
-                    {isCompleted && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-forest)]">
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Concluída
+            return groups.map((group) => {
+              const fullUnitLessons = studentLessons.filter((l) => l.unit === group.unit)
+              const moduleKey = makeModuleKey(activeSummary.trackId, group.unit)
+              const savedAssessment = worksheetCtx?.getModuleAssessment(
+                effectiveStudentId,
+                moduleKey,
+              )
+              const wrongCount = savedAssessment
+                ? savedAssessment.results.filter((r) => !r.isCorrect).length
+                : 0
+
+              const openModuleQuiz = (initialView?: 'quiz' | 'report') => {
+                const built = buildModuleQuizForDidacticUnit(
+                  activeSummary.trackId,
+                  group.unit,
+                  fullUnitLessons,
+                )
+                if (built.questions.length === 0) return
+                setActiveModuleQuiz({
+                  studentId: effectiveStudentId,
+                  studentName: effectiveStudentName,
+                  trackId: activeSummary.trackId,
+                  moduleKey: built.moduleKey,
+                  moduleTitle: `${activeSummary.displayName} · ${group.unit}`,
+                  lessonCodes: built.lessonCodes,
+                  questions: built.questions,
+                  initialView,
+                })
+              }
+
+              return (
+                <section key={group.unit} className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] pb-2">
+                    <h3 className="font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-ink)]">
+                      {group.unit} · {group.lessons.length} aula(s)
+                    </h3>
+                    {savedAssessment && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          savedAssessment.passed
+                            ? 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]'
+                            : 'bg-[var(--color-terracotta-soft)] text-[var(--color-terracotta-dark)]'
+                        }`}
+                      >
+                        <Award className="h-3 w-3" aria-hidden="true" />
+                        Autocorreção: {savedAssessment.scorePercent}% (
+                        {savedAssessment.correctCount}/{savedAssessment.totalQuestions})
                       </span>
                     )}
                   </div>
 
-                  <p className="mt-2.5 text-[11px] font-medium text-[var(--color-slate-muted)]">
-                    {lesson.unit}
-                  </p>
-                  <h4 className="mt-0.5 text-lg font-semibold leading-snug text-[var(--color-ink)]">
-                    Aula {lesson.paddedNumber}. {lesson.title}
-                  </h4>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-slate-muted)]">
-                    {lesson.objective}
-                  </p>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {group.lessons.map((lesson) => {
+                      const isCompleted = completedCatalogLessonIds.includes(lesson.id)
+                      const sFiles = lesson.studentMaterialIds
+                        .map((id) => materialsById.get(id))
+                        .filter((m): m is LessonMaterial => Boolean(m))
+                      const tCount = isTeacher ? lesson.teacherMaterialIds.length : 0
 
-                  {/* Category pills */}
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {sFiles.map((file) => {
-                      const cat = CATEGORY_META[file.category ?? 'geral']
                       return (
-                        <span
-                          key={file.id}
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${cat.badgeClass}`}
+                        <article
+                          key={lesson.id}
+                          className="editorial-card editorial-card-interactive flex flex-col justify-between rounded-2xl p-5"
                         >
-                          {cat.short}
-                        </span>
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded-full bg-[var(--color-ink)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold text-white">
+                                  {lesson.code}
+                                </span>
+                                <span className="rounded-full bg-[var(--color-ivory-deep)] px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold text-[var(--color-ink)]">
+                                  {lesson.level}
+                                </span>
+                                {lesson.status === 'revisar' ? (
+                                  <span className="rounded-full bg-[var(--color-ochre-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ochre)]">
+                                    Revisar
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-[var(--color-forest-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-forest)]">
+                                    PDF pronto
+                                  </span>
+                                )}
+                              </div>
+
+                              {isCompleted && (
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-forest)]">
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Concluída
+                                </span>
+                              )}
+                            </div>
+
+                            <p className="mt-2.5 text-[11px] font-medium text-[var(--color-slate-muted)]">
+                              {lesson.unit}
+                            </p>
+                            <h4 className="mt-0.5 text-lg font-semibold leading-snug text-[var(--color-ink)]">
+                              Aula {lesson.paddedNumber}. {lesson.title}
+                            </h4>
+                            <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-slate-muted)]">
+                              {lesson.objective}
+                            </p>
+
+                            {/* Category pills */}
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                              {lesson.listeningAudio && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest)] px-2 py-0.5 text-[10px] font-semibold text-white">
+                                  <Headphones className="h-2.5 w-2.5" aria-hidden="true" />
+                                  Listening MP3
+                                </span>
+                              )}
+                              {sFiles.map((file) => {
+                                const cat = CATEGORY_META[file.category ?? 'geral']
+                                return (
+                                  <span
+                                    key={file.id}
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${cat.badgeClass}`}
+                                  >
+                                    {cat.short}
+                                  </span>
+                                )
+                              })}
+                              {isTeacher && tCount > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[10px] font-semibold text-[#f6c478]">
+                                  <Shield className="h-2.5 w-2.5" aria-hidden="true" />+{tCount}{' '}
+                                  Professor
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-hairline)] pt-3.5">
+                            <div className="flex items-center gap-1.5">
+                              {sFiles[0] && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewMaterial(sFiles[0])}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+                                >
+                                  <FileText
+                                    className="h-3.5 w-3.5 text-[var(--color-terracotta)]"
+                                    aria-hidden="true"
+                                  />
+                                  Abrir PDF
+                                </button>
+                              )}
+                            </div>
+
+                            <button
+                              id={`library-open-${lesson.id}`}
+                              type="button"
+                              onClick={() => {
+                                setSelectedLessonId(lesson.id)
+                                window.scrollTo({ top: 0, behavior: 'smooth' })
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-terracotta)]"
+                            >
+                              Abrir aula completa
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </article>
                       )
                     })}
-                    {isTeacher && tCount > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[10px] font-semibold text-[#f6c478]">
-                        <Shield className="h-2.5 w-2.5" aria-hidden="true" />+{tCount} Professor
-                      </span>
-                    )}
                   </div>
-                </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-hairline)] pt-3.5">
-                  <div className="flex items-center gap-1.5">
-                    {sFiles[0] && (
+                  {/* End-of-Module Auto-Correction Card */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--color-forest)]/30 bg-[var(--color-forest-soft)]/45 px-5 py-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="inline-flex items-center gap-1.5 font-[var(--font-mono)] text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-forest)]">
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        Autocorreção ao final do módulo · {group.unit}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-[var(--color-ink)]">
+                        {savedAssessment
+                          ? `Nota atual: ${savedAssessment.scorePercent}% (${savedAssessment.correctCount}/${savedAssessment.totalQuestions} acertos${wrongCount > 0 ? ` · ${wrongCount} erro(s) para revisar` : ' · 100% correto!'})`
+                          : `Verifique o que aprendeu no ${group.unit}: correção automática com explicação de cada erro`}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--color-slate-muted)]">
+                        Salvo exclusivamente no perfil de {effectiveStudentName} e visível para o
+                        Professor Kicko · Original do módulo preservado intacto.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {savedAssessment && (
+                        <button
+                          type="button"
+                          onClick={() => openModuleQuiz('report')}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-forest)] bg-[var(--color-chalk)] px-4 py-2 text-xs font-semibold text-[var(--color-forest)] hover:bg-[var(--color-forest-soft)]"
+                        >
+                          <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                          {wrongCount > 0 ? `Ver ${wrongCount} erro(s)` : 'Ver relatório'}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setPreviewMaterial(sFiles[0])}
-                        className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+                        onClick={() => openModuleQuiz('quiz')}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a]"
                       >
-                        <FileText
-                          className="h-3.5 w-3.5 text-[var(--color-terracotta)]"
-                          aria-hidden="true"
-                        />
-                        Abrir PDF
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        {savedAssessment
+                          ? isTeacher
+                            ? `Testar módulo (${group.unit})`
+                            : 'Refazer autocorreção'
+                          : `Fazer autocorreção (${group.unit})`}
                       </button>
-                    )}
+                    </div>
                   </div>
-
-                  <button
-                    id={`library-open-${lesson.id}`}
-                    type="button"
-                    onClick={() => {
-                      setSelectedLessonId(lesson.id)
-                      window.scrollTo({ top: 0, behavior: 'smooth' })
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-terracotta)]"
-                  >
-                    Abrir aula completa
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </article>
-            )
-          })}
+                </section>
+              )
+            })
+          })()}
         </div>
       )}
 
@@ -1111,6 +1315,15 @@ export function DidacticLibraryView({
       )}
 
       <MaterialPreviewModal material={previewMaterial} onClose={() => setPreviewMaterial(null)} />
+      <ModuleAutoCorrectionModal
+        key={
+          activeModuleQuiz
+            ? `${activeModuleQuiz.studentId}-${activeModuleQuiz.moduleKey}`
+            : 'closed'
+        }
+        config={activeModuleQuiz}
+        onClose={() => setActiveModuleQuiz(null)}
+      />
     </div>
   )
 }

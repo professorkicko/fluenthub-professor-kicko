@@ -1,7 +1,19 @@
-import { ArrowRight, Award, BookOpen, Check, Flame, Layers, RotateCcw } from 'lucide-react'
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Check,
+  ClipboardCheck,
+  Flame,
+  Layers,
+  Lock,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react'
 import { useState } from 'react'
 import { FLASHCARDS, LESSONS, WEEK_DAYS } from '../data/curriculum'
 import type { StudentProgress } from '../types/learning'
+import { useWorksheetsContext } from '../utils/worksheetHelpers'
 
 interface ProgressViewProps {
   progress: StudentProgress
@@ -13,6 +25,7 @@ interface ProgressViewProps {
   onToggleStudyDay: (dayId: string) => void
   onOpenLesson: (lessonId: string) => void
   onGoToPractice: () => void
+  onGoToMaterials?: () => void
   onResetProgress: () => void
 }
 
@@ -22,9 +35,15 @@ export function ProgressView({
   onToggleStudyDay,
   onOpenLesson,
   onGoToPractice,
+  onGoToMaterials,
   onResetProgress,
 }: ProgressViewProps) {
+  const worksheetCtx = useWorksheetsContext()
   const [confirmReset, setConfirmReset] = useState(false)
+
+  const savedWorksheets = worksheetCtx?.submissions ?? []
+  const savedModuleAssessments = worksheetCtx?.moduleAssessments ?? []
+  const session = worksheetCtx?.session ?? null
 
   const nextLesson =
     LESSONS.find((lesson) => !progress.completedLessonIds.includes(lesson.id)) ?? LESSONS[0]
@@ -39,8 +58,8 @@ export function ProgressView({
           Meu Progresso no FluentHub
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-slate-muted)]">
-          Tudo fica salvo automaticamente no seu navegador para você acompanhar consistência, aulas
-          concluídas e domínio real do vocabulário.
+          Tudo fica salvo automaticamente no seu perfil para você acompanhar consistência, aulas
+          concluídas, exercícios em PDF e autocorreções de cada módulo.
         </p>
       </div>
 
@@ -132,6 +151,95 @@ export function ProgressView({
           </p>
         </div>
       </div>
+
+      {/* Personal Saved PDF Exercises & Module Auto-Corrections (Visible when logged in) */}
+      {session && (
+        <section className="editorial-card mt-6 rounded-2xl p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="inline-flex items-center gap-1.5 font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-forest)]">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                {session.role === 'teacher'
+                  ? 'Resumo de Atividades Salvas (Todos os Alunos)'
+                  : `Meus Exercícios em PDF & Autocorreções · ${session.displayName}`}
+              </p>
+              <h2 className="mt-1 text-xl font-semibold text-[var(--color-ink)]">
+                {savedWorksheets.length} PDF(s) salvos · {savedModuleAssessments.length}{' '}
+                autocorreção(ões) de módulo
+              </h2>
+              <p className="mt-1 text-xs text-[var(--color-slate-muted)]">
+                Salvo individualmente com acesso exclusivo do aluno e do Professor Kicko. Os PDFs
+                originais permanecem intactos no banco da plataforma.
+              </p>
+            </div>
+
+            {onGoToMaterials && (
+              <button
+                type="button"
+                onClick={onGoToMaterials}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-terracotta)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-terracotta-dark)]"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                {session.role === 'teacher'
+                  ? 'Abrir central de correções'
+                  : 'Abrir minhas atividades'}
+              </button>
+            )}
+          </div>
+
+          {(savedWorksheets.length > 0 || savedModuleAssessments.length > 0) && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {savedWorksheets.slice(0, 4).map((sub) => (
+                <div
+                  key={sub.id}
+                  className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-ivory)]/60 p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--color-ink)]">{sub.studentName}</span>
+                    <span className="rounded-full bg-[var(--color-chalk)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-forest)]">
+                      {sub.status === 'corrigido'
+                        ? `Corrigido${sub.teacherGrade ? ` · ${sub.teacherGrade}` : ''}`
+                        : sub.status === 'enviado'
+                          ? 'Enviado'
+                          : 'Salvo'}
+                    </span>
+                  </div>
+                  <p className="mt-1 font-semibold text-[var(--color-ink)]">{sub.materialTitle}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--color-slate-muted)]">
+                    {sub.annotations.filter((a) => a.author === 'student').length} resposta(s) no
+                    PDF
+                  </p>
+                </div>
+              ))}
+
+              {savedModuleAssessments.slice(0, 4).map((mod) => {
+                const errors = mod.results.filter((r) => !r.isCorrect).length
+                return (
+                  <div
+                    key={mod.id}
+                    className="rounded-xl border border-[var(--color-forest)]/25 bg-[var(--color-forest-soft)]/45 p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--color-forest)]">
+                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                        Autocorreção · {mod.studentName}
+                      </span>
+                      <span className="rounded-full bg-[var(--color-ink)] px-2 py-0.5 font-[var(--font-mono)] text-[10px] font-bold text-white">
+                        {mod.scorePercent}%
+                      </span>
+                    </div>
+                    <p className="mt-1 font-semibold text-[var(--color-ink)]">{mod.moduleTitle}</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--color-slate-muted)]">
+                      {mod.correctCount}/{mod.totalQuestions} acertos ·{' '}
+                      {errors === 0 ? 'Sem erros' : `${errors} erro(s) para revisar`}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Weekly Habit Tracker + Next Step */}
       <div className="mt-6 grid gap-6 lg:grid-cols-12">

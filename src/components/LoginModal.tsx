@@ -11,6 +11,7 @@ import type { AuthSession, StudentRecord } from '../types/learning'
 interface LoginModalProps {
   isOpen: boolean
   initialRole?: 'student' | 'teacher'
+  initialErrorMessage?: string | null
   students: StudentRecord[]
   onAuthenticated: (session: AuthSession) => void
   onClose: () => void
@@ -19,6 +20,7 @@ interface LoginModalProps {
 export function LoginModal({
   isOpen,
   initialRole = 'student',
+  initialErrorMessage = null,
   students,
   onAuthenticated,
   onClose,
@@ -30,7 +32,7 @@ export function LoginModal({
   const [teacherId, setTeacherId] = useState('professorkicko')
   const [teacherPin, setTeacherPin] = useState('')
   const [showTeacherPin, setShowTeacherPin] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage)
 
   useEffect(() => {
     if (!isOpen) return
@@ -50,6 +52,14 @@ export function LoginModal({
     setErrorMessage(null)
     const result = authenticateStudentDetailed(studentUsername, studentPassword, students)
     if (!result.ok) {
+      if (result.reason === 'invalid') {
+        const teacherSession = authenticateTeacher(studentUsername, studentPassword)
+        if (teacherSession) {
+          onAuthenticated(teacherSession)
+          onClose()
+          return
+        }
+      }
       setErrorMessage(result.message)
       return
     }
@@ -62,6 +72,16 @@ export function LoginModal({
     setErrorMessage(null)
     const session = authenticateTeacher(teacherId, teacherPin)
     if (!session) {
+      const studentResult = authenticateStudentDetailed(teacherId, teacherPin, students)
+      if (studentResult.ok) {
+        onAuthenticated(studentResult.session)
+        onClose()
+        return
+      }
+      if (studentResult.reason === 'trancado' || studentResult.reason === 'bloqueado') {
+        setErrorMessage(studentResult.message)
+        return
+      }
       setErrorMessage('Login ou senha do professor inválidos. Verifique e tente novamente.')
       return
     }
@@ -177,6 +197,9 @@ export function LoginModal({
                   type="text"
                   required
                   autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={studentUsername}
                   onChange={(event) => setStudentUsername(event.target.value)}
                   placeholder="Ex.: amanda"
@@ -197,6 +220,9 @@ export function LoginModal({
                   type={showStudentPassword ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={studentPassword}
                   onChange={(event) => setStudentPassword(event.target.value)}
                   placeholder="Digite sua senha individual"
@@ -224,11 +250,17 @@ export function LoginModal({
             >
               Entrar nas minhas aulas
             </button>
+
+            <p className="rounded-xl bg-[var(--color-ivory)] px-3.5 py-2 text-[11px] leading-relaxed text-[var(--color-slate-muted)]">
+              Dica: letras maiúsculas ou minúsculas funcionam normalmente. Se recebeu o{' '}
+              <strong>link direto</strong> do Professor Kicko no WhatsApp, basta tocar nele para
+              entrar automaticamente.
+            </p>
           </form>
         ) : (
           <form onSubmit={handleTeacherSubmit} className="mt-5 space-y-4">
             <p className="text-xs leading-relaxed text-[var(--color-slate-muted)]">
-              Acesso exclusivo do <strong>Professor Kicko</strong> ao acervo completo (451 aulas) e
+              Acesso exclusivo do <strong>Professor Kicko</strong> ao acervo completo (467 aulas) e
               ao painel de gerenciamento de alunos, logins e senhas.
             </p>
 
@@ -241,6 +273,9 @@ export function LoginModal({
                 type="text"
                 required
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={teacherId}
                 onChange={(event) => setTeacherId(event.target.value)}
                 placeholder="professorkicko"
@@ -262,6 +297,9 @@ export function LoginModal({
                   type={showTeacherPin ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={teacherPin}
                   onChange={(event) => setTeacherPin(event.target.value)}
                   placeholder="Digite sua senha"

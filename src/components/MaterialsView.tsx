@@ -1,4 +1,5 @@
 import {
+  Award,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -19,12 +20,14 @@ import {
   Presentation,
   Search,
   Shield,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { CATALOG_TRACKS } from '../data/catalog'
+import { CATALOG_LESSONS, CATALOG_TRACKS } from '../data/catalog'
+import { IMPORTED_LIBRARY_LESSONS } from '../data/importedLibrary'
 import {
   type AddMaterialInput,
   filterMaterialsForStudent,
@@ -35,6 +38,7 @@ import type {
   LessonMaterial,
   MaterialCategory,
   MaterialKind,
+  ModuleAssessmentSubmission,
   StudentRecord,
   WorksheetStatus,
 } from '../types/learning'
@@ -45,14 +49,18 @@ import {
   formatFileSize,
   loadMaterialBlob,
 } from '../utils/materialStorage'
+import { buildModuleExercises, buildModuleQuizForDidacticUnit } from '../utils/moduleAutoCorrection'
 import { useWorksheetsContext } from '../utils/worksheetHelpers'
 import { MaterialPreviewModal } from './MaterialPreviewModal'
+import { type ActiveModuleQuizConfig, ModuleAutoCorrectionModal } from './ModuleAutoCorrectionModal'
 
 interface MaterialsViewProps {
   session: AuthSession | null
   students: StudentRecord[]
   materials: LessonMaterial[]
   activeStudentTracks?: string[]
+  initialTab?: 'materials' | 'submissions'
+  initialStudentFilter?: string
   onAddMaterial: (input: AddMaterialInput) => Promise<LessonMaterial>
   onRemoveMaterial: (id: string) => Promise<void>
   onRequireLogin: (role?: 'student' | 'teacher') => void
@@ -111,12 +119,14 @@ export function MaterialsView({
   students,
   materials,
   activeStudentTracks,
+  initialTab = 'materials',
+  initialStudentFilter = 'ALL',
   onAddMaterial,
   onRemoveMaterial,
   onRequireLogin,
 }: MaterialsViewProps) {
   const worksheetCtx = useWorksheetsContext()
-  const [viewTab, setViewTab] = useState<'materials' | 'submissions'>('materials')
+  const [viewTab, setViewTab] = useState<'materials' | 'submissions'>(initialTab)
   const [submissionStatusFilter, setSubmissionStatusFilter] = useState<'ALL' | WorksheetStatus>(
     'ALL',
   )
@@ -139,12 +149,13 @@ export function MaterialsView({
   const [search, setSearch] = useState('')
   const [kindFilter, setKindFilter] = useState<'ALL' | MaterialKind>('ALL')
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | MaterialCategory>('ALL')
-  const [studentFilter, setStudentFilter] = useState<string>('ALL')
+  const [studentFilter, setStudentFilter] = useState<string>(initialStudentFilter)
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const [previewMaterial, setPreviewMaterial] = useState<LessonMaterial | null>(null)
   const [previewStudentId, setPreviewStudentId] = useState<string | undefined>(undefined)
+  const [activeModuleQuiz, setActiveModuleQuiz] = useState<ActiveModuleQuizConfig | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const isTeacher = session?.role === 'teacher'
@@ -157,6 +168,57 @@ export function MaterialsView({
       return true
     })
   }, [worksheetCtx?.submissions, submissionStatusFilter, isTeacher, studentFilter])
+
+  const filteredModuleAssessments = useMemo(() => {
+    const all = worksheetCtx?.moduleAssessments ?? []
+    return all.filter((assessment) => {
+      if (isTeacher && studentFilter !== 'ALL' && assessment.studentId !== studentFilter) {
+        return false
+      }
+      return true
+    })
+  }, [worksheetCtx?.moduleAssessments, isTeacher, studentFilter])
+
+  const openSavedModuleAssessment = (assessment: ModuleAssessmentSubmission) => {
+    const unitLessons = IMPORTED_LIBRARY_LESSONS.filter(
+      (l) =>
+        l.trackId === assessment.trackId &&
+        (assessment.lessonCodes.includes(l.code) || assessment.moduleTitle.includes(l.unit)),
+    )
+    let questions =
+      unitLessons.length > 0
+        ? buildModuleQuizForDidacticUnit(assessment.trackId, unitLessons[0].unit, unitLessons)
+            .questions
+        : []
+    if (questions.length === 0) {
+      const catLessons = CATALOG_LESSONS.filter(
+        (c) => c.trackId === assessment.trackId && assessment.lessonCodes.includes(c.code),
+      )
+      questions = buildModuleExercises(assessment.trackId, assessment.moduleTitle, catLessons)
+    }
+    if (questions.length === 0) {
+      questions = assessment.results.map((r) => ({
+        id: r.questionId,
+        lessonCode: r.lessonCode,
+        lessonTitle: r.lessonTitle,
+        type: r.type,
+        promptPt: r.promptPt,
+        correctAnswers: [r.expectedAnswer],
+        audioPhrase: r.audioPhrase,
+        explanationPt: r.explanationPt,
+      }))
+    }
+    setActiveModuleQuiz({
+      studentId: assessment.studentId,
+      studentName: assessment.studentName,
+      trackId: assessment.trackId,
+      moduleKey: assessment.moduleKey,
+      moduleTitle: assessment.moduleTitle,
+      lessonCodes: assessment.lessonCodes,
+      questions,
+      initialView: 'report',
+    })
+  }
 
   const visibleMaterials = useMemo(() => {
     if (!session) return []
@@ -347,7 +409,8 @@ export function MaterialsView({
   }
 
   const pendingReviewCount = worksheetCtx?.pendingReviewCount ?? 0
-  const totalSubmissionsCount = worksheetCtx?.submissions.length ?? 0
+  const totalSubmissionsCount =
+    (worksheetCtx?.submissions.length ?? 0) + (worksheetCtx?.moduleAssessments.length ?? 0)
 
   return (
     <section className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
@@ -428,6 +491,17 @@ export function MaterialsView({
       {/* Submissions / Teacher Corrections Inbox */}
       {viewTab === 'submissions' && (
         <div className="mt-7 space-y-5">
+          {/* Original Master Bank Intact + Exclusive Access Banner */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--color-forest)]/25 bg-[var(--color-forest-soft)]/50 px-4 py-3 text-xs text-[var(--color-ink)]">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <Lock className="h-4 w-4 shrink-0 text-[var(--color-forest)]" aria-hidden="true" />
+              <span>
+                <strong>Banco original preservado intacto:</strong> cada aluno responde em sua
+                própria cópia individual, com acesso exclusivo daquele aluno e do Professor Kicko.
+              </span>
+            </span>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
@@ -501,7 +575,7 @@ export function MaterialsView({
             </p>
           )}
 
-          {filteredSubmissions.length === 0 ? (
+          {filteredSubmissions.length === 0 && filteredModuleAssessments.length === 0 ? (
             <div className="editorial-card rounded-3xl p-10 text-center">
               <ClipboardCheck
                 className="mx-auto h-10 w-10 text-[var(--color-terracotta)]"
@@ -514,90 +588,169 @@ export function MaterialsView({
               </h2>
               <p className="mx-auto mt-2 max-w-lg text-sm text-[var(--color-slate-muted)]">
                 {isTeacher
-                  ? 'Quando um aluno digitar respostas em qualquer PDF e clicar em "Enviar para correção", a atividade aparecerá aqui pronta para você corrigir direto sobre o PDF (ou importe um arquivo .json enviado pelo WhatsApp).'
-                  : 'Abra qualquer PDF na aba Meus PDFs ou na Biblioteca Didática e clique em "Responder PDF" para digitar diretamente sobre os exercícios.'}
+                  ? 'Quando um aluno digitar respostas em qualquer PDF ou concluir a autocorreção de um módulo, o relatório individual aparecerá aqui (ou importe um arquivo .json enviado pelo WhatsApp).'
+                  : 'Abra qualquer PDF na aba Meus PDFs ou na Biblioteca Didática e clique em "Responder PDF" ou faça a autocorreção ao final do módulo.'}
               </p>
             </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
-              {filteredSubmissions.map((sub) => {
-                const mat = materials.find((m) => m.id === sub.materialId)
-                const answerCount = sub.annotations.filter((a) => a.author === 'student').length
+            <div className="space-y-6">
+              {filteredSubmissions.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-slate-muted)]">
+                    Exercícios salvos em PDF ({filteredSubmissions.length})
+                  </h2>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {filteredSubmissions.map((sub) => {
+                      const mat = materials.find((m) => m.id === sub.materialId)
+                      const answerCount = sub.annotations.filter(
+                        (a) => a.author === 'student',
+                      ).length
 
-                return (
-                  <article
-                    key={sub.id}
-                    className="editorial-card flex flex-col justify-between rounded-2xl p-5"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-forest)]">
-                          {sub.studentName}
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            sub.status === 'corrigido'
-                              ? 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]'
-                              : sub.status === 'enviado'
-                                ? 'bg-[var(--color-ochre-soft)] text-[var(--color-ochre)]'
-                                : 'bg-[var(--color-ivory-deep)] text-[var(--color-slate-muted)]'
-                          }`}
+                      return (
+                        <article
+                          key={sub.id}
+                          className="editorial-card flex flex-col justify-between rounded-2xl p-5"
                         >
-                          {sub.status === 'corrigido'
-                            ? `Corrigido${sub.teacherGrade ? ` · ${sub.teacherGrade}` : ''}`
-                            : sub.status === 'enviado'
-                              ? 'Aguardando correção'
-                              : 'Em andamento'}
-                        </span>
-                      </div>
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-forest)]">
+                                {sub.studentName}
+                              </span>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                  sub.status === 'corrigido'
+                                    ? 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]'
+                                    : sub.status === 'enviado'
+                                      ? 'bg-[var(--color-ochre-soft)] text-[var(--color-ochre)]'
+                                      : 'bg-[var(--color-ivory-deep)] text-[var(--color-slate-muted)]'
+                                }`}
+                              >
+                                {sub.status === 'corrigido'
+                                  ? `Corrigido${sub.teacherGrade ? ` · ${sub.teacherGrade}` : ''}`
+                                  : sub.status === 'enviado'
+                                    ? 'Aguardando correção'
+                                    : 'Em andamento'}
+                              </span>
+                            </div>
 
-                      <h3 className="mt-3 text-lg font-semibold text-[var(--color-ink)]">
-                        {sub.materialTitle}
-                      </h3>
+                            <h3 className="mt-3 text-lg font-semibold text-[var(--color-ink)]">
+                              {sub.materialTitle}
+                            </h3>
 
-                      <p className="mt-1 text-xs text-[var(--color-slate-muted)]">
-                        {answerCount} resposta(s) digitada(s) no PDF · {sub.strokes.length} traço(s)
-                        {sub.notebookText.trim() ? ' · Com anotações no caderno' : ''}
-                      </p>
+                            <p className="mt-1 text-xs text-[var(--color-slate-muted)]">
+                              {answerCount} resposta(s) digitada(s) no PDF · {sub.strokes.length}{' '}
+                              traço(s)
+                              {sub.notebookText.trim() ? ' · Com anotações no caderno' : ''}
+                            </p>
 
-                      {sub.teacherFeedback && (
-                        <p className="mt-2.5 rounded-xl bg-[var(--color-forest-soft)]/60 px-3 py-2 text-xs text-[var(--color-ink)]">
-                          <strong className="text-[var(--color-forest)]">Prof. Kicko:</strong>{' '}
-                          {sub.teacherFeedback}
-                        </p>
-                      )}
-                    </div>
+                            {sub.teacherFeedback && (
+                              <p className="mt-2.5 rounded-xl bg-[var(--color-forest-soft)]/60 px-3 py-2 text-xs text-[var(--color-ink)]">
+                                <strong className="text-[var(--color-forest)]">Prof. Kicko:</strong>{' '}
+                                {sub.teacherFeedback}
+                              </p>
+                            )}
+                          </div>
 
-                    <div className="mt-4 flex items-center justify-between border-t border-[var(--color-hairline)] pt-3.5">
-                      <span className="font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
-                        {sub.lessonCode || 'PDF Editável'}
-                      </span>
+                          <div className="mt-4 flex items-center justify-between border-t border-[var(--color-hairline)] pt-3.5">
+                            <span className="font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
+                              {sub.lessonCode || 'PDF Editável'}
+                            </span>
 
-                      {mat && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPreview(mat, sub.studentId)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-terracotta)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-terracotta-dark)]"
+                            {mat && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPreview(mat, sub.studentId)}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-terracotta)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-terracotta-dark)]"
+                              >
+                                {isTeacher ? (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {sub.status === 'corrigido'
+                                      ? 'Revisar correção'
+                                      : 'Corrigir agora'}
+                                  </>
+                                ) : (
+                                  <>
+                                    <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {sub.status === 'corrigido'
+                                      ? 'Ver correção'
+                                      : 'Continuar respondendo'}
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Saved End-of-Module Auto-Corrections */}
+              {filteredModuleAssessments.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="inline-flex items-center gap-1.5 font-[var(--font-mono)] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-forest)]">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    Autocorreções de Módulo salvas ({filteredModuleAssessments.length})
+                  </h2>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {filteredModuleAssessments.map((assessment) => {
+                      const errorCount = assessment.results.filter((r) => !r.isCorrect).length
+                      return (
+                        <article
+                          key={assessment.id}
+                          className="editorial-card flex flex-col justify-between rounded-2xl p-5"
                         >
-                          {isTeacher ? (
-                            <>
-                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              {sub.status === 'corrigido' ? 'Revisar correção' : 'Corrigir agora'}
-                            </>
-                          ) : (
-                            <>
-                              <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                              {sub.status === 'corrigido'
-                                ? 'Ver correção'
-                                : 'Continuar respondendo'}
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                )
-              })}
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-forest)]">
+                                {assessment.studentName}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                  assessment.passed
+                                    ? 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]'
+                                    : 'bg-[var(--color-terracotta-soft)] text-[var(--color-terracotta-dark)]'
+                                }`}
+                              >
+                                <Award className="h-3 w-3" aria-hidden="true" />
+                                {assessment.scorePercent}% ({assessment.correctCount}/
+                                {assessment.totalQuestions})
+                              </span>
+                            </div>
+
+                            <h3 className="mt-3 text-lg font-semibold text-[var(--color-ink)]">
+                              {assessment.moduleTitle}
+                            </h3>
+                            <p className="mt-1 text-xs text-[var(--color-slate-muted)]">
+                              {errorCount === 0
+                                ? 'Sem erros · Módulo dominado!'
+                                : `${errorCount} erro(s) destacados para revisão`}{' '}
+                              · Tentativa #{assessment.attempts} · Melhor nota:{' '}
+                              <strong>{assessment.bestScorePercent}%</strong>
+                            </p>
+                          </div>
+
+                          <div className="mt-4 flex items-center justify-between border-t border-[var(--color-hairline)] pt-3.5">
+                            <span className="font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
+                              Autocorreção · Original intacto
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openSavedModuleAssessment(assessment)}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-4 py-2 text-xs font-semibold text-white hover:bg-[#144a3a]"
+                            >
+                              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                              {errorCount > 0 ? `Ver ${errorCount} erro(s)` : 'Ver relatório'}
+                            </button>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1214,6 +1367,16 @@ export function MaterialsView({
           setPreviewMaterial(null)
           setPreviewStudentId(undefined)
         }}
+      />
+
+      <ModuleAutoCorrectionModal
+        key={
+          activeModuleQuiz
+            ? `${activeModuleQuiz.studentId}-${activeModuleQuiz.moduleKey}`
+            : 'closed'
+        }
+        config={activeModuleQuiz}
+        onClose={() => setActiveModuleQuiz(null)}
       />
     </section>
   )

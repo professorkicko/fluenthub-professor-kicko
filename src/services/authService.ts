@@ -32,12 +32,40 @@ export function setTeacherPin(newPin: string): void {
   }
 }
 
-export function normalizeUsername(raw: string): string {
+const INVISIBLE_CHARS_REGEX = /[\u200B-\u200D\u2060\uFEFF]/g
+
+export function sanitizeCredentialInput(raw: string): string {
   return raw
+    .replace(INVISIBLE_CHARS_REGEX, '')
+    .replace(/\u00A0/g, ' ')
+    .trim()
+}
+
+export function normalizeUsername(raw: string): string {
+  return sanitizeCredentialInput(raw)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9._-]/g, '')
+}
+
+export function getStudentUsernameAliases(student: StudentRecord): string[] {
+  const aliases = new Set<string>()
+  const primary = normalizeUsername(student.username)
+  if (primary) aliases.add(primary)
+
+  const fullName = normalizeUsername(student.name)
+  if (fullName) aliases.add(fullName)
+
+  const parenMatches = student.name.match(/\(([^)]+)\)/g)
+  if (parenMatches) {
+    for (const match of parenMatches) {
+      const inner = normalizeUsername(match.slice(1, -1))
+      if (inner) aliases.add(inner)
+    }
+  }
+
+  return Array.from(aliases)
 }
 
 export function generateStudentUsername(studentName: string): string {
@@ -54,15 +82,24 @@ export function generateStudentPassword(studentName?: string): string {
 }
 
 export function authenticateTeacher(identifier: string, password: string): AuthSession | null {
-  const cleanId = identifier.trim().toLowerCase()
-  const acceptedIds = ['professorkicko', 'professor', 'kicko', 'admin', 'professor@fluenthub.com']
-  const expectedPin = getTeacherPin()
+  const cleanId = normalizeUsername(identifier)
+  const cleanPassword = sanitizeCredentialInput(password)
+  const acceptedIds = [
+    'professorkicko',
+    'profkicko',
+    'professor',
+    'kicko',
+    'admin',
+    'professorfluenthub.com',
+  ]
+  const rawEmail = sanitizeCredentialInput(identifier).toLowerCase()
+  const expectedPin = sanitizeCredentialInput(getTeacherPin())
 
-  if (!acceptedIds.includes(cleanId)) {
+  if (!acceptedIds.includes(cleanId) && rawEmail !== 'professor@fluenthub.com') {
     return null
   }
 
-  if (password.trim() !== expectedPin.trim()) {
+  if (!cleanPassword || cleanPassword.toLowerCase() !== expectedPin.toLowerCase()) {
     return null
   }
 
@@ -81,7 +118,7 @@ export function authenticateStudentDetailed(
   students: StudentRecord[],
 ): StudentAuthResult {
   const normalizedUser = normalizeUsername(usernameInput)
-  const cleanPassword = passwordInput.trim()
+  const cleanPassword = sanitizeCredentialInput(passwordInput)
 
   if (!normalizedUser || !cleanPassword) {
     return {
@@ -92,11 +129,19 @@ export function authenticateStudentDetailed(
     }
   }
 
-  const matched = students.find(
-    (student) =>
-      normalizeUsername(student.username) === normalizedUser &&
-      student.password.trim() === cleanPassword,
-  )
+  const passwordLower = cleanPassword.toLowerCase()
+  const matchesPassword = (student: StudentRecord) =>
+    sanitizeCredentialInput(student.password).toLowerCase() === passwordLower
+
+  const matched =
+    students.find(
+      (student) =>
+        normalizeUsername(student.username) === normalizedUser && matchesPassword(student),
+    ) ??
+    students.find(
+      (student) =>
+        getStudentUsernameAliases(student).includes(normalizedUser) && matchesPassword(student),
+    )
 
   if (!matched) {
     return {
@@ -187,16 +232,149 @@ export function buildPlatformUrl(): string {
     : 'https://professorkicko.github.io/fluenthub-professor-kicko/'
 }
 
+interface CompactInvitePayload {
+  v: 1
+  id: string
+  n: string
+  u: string
+  p: string
+  l: StudentRecord['level']
+  g: string
+  s: StudentRecord['status']
+  r?: string
+  t: string[]
+  m?: string
+}
+
+function encodeBase64Url(input: string): string {
+  const bytes = new TextEncoder().encode(input)
+  let binary = ''
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+}
+
+function decodeBase64Url(token: string): string {
+  const normalized = token.replace(/-/g, '+').replace(/_/g, '/')
+  const padding = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4))
+  const binary = atob(normalized + padding)
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+
+export function encodeStudentInviteToken(student: StudentRecord): string {
+  const payload: CompactInvitePayload = {
+    v: 1,
+    id: student.id,
+    n: student.name,
+    u: normalizeUsername(student.username),
+    p: sanitizeCredentialInput(student.password),
+    l: student.level,
+    g: student.goal,
+    s: student.status,
+    ...(student.statusReason ? { r: student.statusReason } : {}),
+    t: student.assignedTrackIds.length > 0 ? student.assignedTrackIds : ['gravado-basico'],
+    ...(student.customMeetingUrl ? { m: student.customMeetingUrl } : {}),
+  }
+  return encodeBase64Url(JSON.stringify(payload))
+}
+
+export function decodeStudentInviteToken(token: string): StudentRecord | null {
+  const cleaned = sanitizeCredentialInput(token)
+  if (!cleaned) return null
+  try {
+    const parsed = JSON.parse(decodeBase64Url(cleaned)) as Partial<CompactInvitePayload>
+    if (
+      parsed.v !== 1 ||
+      typeof parsed.id !== 'string' ||
+      typeof parsed.n !== 'string' ||
+      typeof parsed.u !== 'string' ||
+      typeof parsed.p !== 'string'
+    ) {
+      return null
+    }
+    const status: StudentRecord['status'] =
+      parsed.s === 'ativo' ||
+      parsed.s === 'trial' ||
+      parsed.s === 'trancado' ||
+      parsed.s === 'bloqueado'
+        ? parsed.s
+        : 'ativo'
+    const level: StudentRecord['level'] =
+      parsed.l === 'A1' ||
+      parsed.l === 'A2' ||
+      parsed.l === 'B1' ||
+      parsed.l === 'B2' ||
+      parsed.l === 'C1'
+        ? parsed.l
+        : 'B1'
+    const assignedTrackIds =
+      Array.isArray(parsed.t) &&
+      parsed.t.every((item) => typeof item === 'string') &&
+      parsed.t.length > 0
+        ? parsed.t
+        : ['gravado-basico']
+
+    return {
+      id: parsed.id,
+      name: parsed.n.trim() || 'Aluno',
+      username: normalizeUsername(parsed.u),
+      password: sanitizeCredentialInput(parsed.p),
+      level,
+      goal: typeof parsed.g === 'string' && parsed.g.trim() ? parsed.g.trim() : 'Conversação geral',
+      nextClass: 'A combinar',
+      conditions: '',
+      notes: '',
+      status,
+      statusReason: typeof parsed.r === 'string' ? parsed.r : '',
+      source: 'manual',
+      assignedTrackIds,
+      customMeetingUrl: typeof parsed.m === 'string' ? parsed.m : '',
+      updatedAt: new Date().toISOString(),
+    }
+  } catch {
+    return null
+  }
+}
+
+export function buildStudentAccessLink(student: StudentRecord): string {
+  const baseUrl = buildPlatformUrl().split('#')[0].split('?')[0]
+  return `${baseUrl}#acesso=${encodeStudentInviteToken(student)}`
+}
+
+export function parseStudentInviteFromLocation(hash: string, search = ''): StudentRecord | null {
+  const hashMatch = hash.match(/(?:^#|&)acesso=([^&]+)/)
+  if (hashMatch?.[1]) {
+    const decoded = decodeStudentInviteToken(decodeURIComponent(hashMatch[1]))
+    if (decoded) return decoded
+  }
+
+  if (search) {
+    try {
+      const params = new URLSearchParams(search)
+      const token = params.get('acesso')
+      if (token) {
+        return decodeStudentInviteToken(token)
+      }
+    } catch {
+      return null
+    }
+  }
+
+  return null
+}
+
 export function buildStudentInviteMessage(student: StudentRecord): string {
-  const link = buildPlatformUrl()
+  const directLink = buildStudentAccessLink(student)
   return [
     `Olá ${student.name}! Seu acesso individual ao FluentHub — Professor Kicko está pronto.`,
     '',
-    `• Plataforma: ${link}`,
+    `• Link direto (entra automaticamente): ${directLink}`,
     `• Login (usuário): ${student.username}`,
     `• Senha individual: ${student.password}`,
     `• Sua trilha exclusiva: ${student.goal}`,
     '',
-    'Clique em "Entrar" → "Sou Aluno" e informe seu login e senha para acessar suas aulas.',
+    'Você pode tocar no link direto acima ou entrar no site clicando em "Entrar" → "Sou Aluno".',
   ].join('\n')
 }
