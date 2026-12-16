@@ -1,10 +1,12 @@
-import { Eye, EyeOff, GraduationCap, Lock, ShieldCheck, User, X } from 'lucide-react'
+import { Eye, EyeOff, GraduationCap, Lock, RotateCcw, ShieldCheck, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
   DEFAULT_TEACHER_PIN,
   authenticateStudentDetailed,
   authenticateTeacher,
+  hasCustomTeacherPin,
   isSupabaseConfigured,
+  resetTeacherPin,
 } from '../services/authService'
 import type { AuthSession, StudentRecord } from '../types/learning'
 
@@ -33,6 +35,8 @@ export function LoginModal({
   const [teacherPin, setTeacherPin] = useState('')
   const [showTeacherPin, setShowTeacherPin] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage)
+  const [customPinActive, setCustomPinActive] = useState<boolean>(() => hasCustomTeacherPin())
+  const [pinResetNotice, setPinResetNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isOpen) return
@@ -328,17 +332,53 @@ export function LoginModal({
               Entrar como Professor
             </button>
 
-            <p className="rounded-xl bg-[var(--color-ivory)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--color-slate-muted)]">
-              Primeiro acesso: login{' '}
-              <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
-                professorkicko
-              </code>{' '}
-              · senha inicial{' '}
-              <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
-                {DEFAULT_TEACHER_PIN}
-              </code>{' '}
-              (alterável no Painel do Professor).
-            </p>
+            <div className="space-y-2 rounded-xl bg-[var(--color-ivory)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--color-slate-muted)]">
+              <p>
+                Primeiro acesso: login{' '}
+                <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
+                  professorkicko
+                </code>{' '}
+                · senha padrão{' '}
+                <code className="font-[var(--font-mono)] font-semibold text-[var(--color-ink)]">
+                  {DEFAULT_TEACHER_PIN}
+                </code>{' '}
+                (alterável no Painel do Professor).
+              </p>
+
+              {customPinActive && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-hairline)] pt-2">
+                  <span className="text-[var(--color-terracotta-dark)]">
+                    Este navegador possui uma senha personalizada salva.
+                  </span>
+                  <button
+                    id="login-teacher-reset-pin"
+                    type="button"
+                    onClick={() => {
+                      resetTeacherPin()
+                      setCustomPinActive(false)
+                      setErrorMessage(null)
+                      setTeacherId('professorkicko')
+                      setPinResetNotice(
+                        `Senha padrão restaurada! Agora entre com professorkicko e ${DEFAULT_TEACHER_PIN}.`,
+                      )
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    Restaurar senha padrão
+                  </button>
+                </div>
+              )}
+
+              {pinResetNotice && (
+                <p
+                  role="status"
+                  className="rounded-lg bg-[var(--color-forest-soft)] px-2.5 py-1.5 font-medium text-[var(--color-forest)]"
+                >
+                  {pinResetNotice}
+                </p>
+              )}
+            </div>
           </form>
         )}
 

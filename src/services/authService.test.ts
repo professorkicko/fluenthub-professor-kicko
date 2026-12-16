@@ -100,6 +100,12 @@ describe('authService', () => {
     expect(authenticateTeacher('@ProfessorKicko', DEFAULT_TEACHER_PIN.toLowerCase())?.role).toBe(
       'teacher',
     )
+    expect(authenticateTeacher('professorkicko@gmail.com', DEFAULT_TEACHER_PIN)?.role).toBe(
+      'teacher',
+    )
+    expect(authenticateTeacher('kicko@hotmail.com', DEFAULT_TEACHER_PIN.toLowerCase())?.role).toBe(
+      'teacher',
+    )
 
     expect(authenticateTeacher('professorkicko', 'WRONG')).toBeNull()
     expect(authenticateTeacher('unknown', DEFAULT_TEACHER_PIN)).toBeNull()
