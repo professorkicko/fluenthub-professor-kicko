@@ -126,12 +126,6 @@ export const DIDACTIC_LESSON_AUDIO_OVERRIDES: Record<string, string[]> = {
     'Before closing, we completed the inventory check and shift report.',
   ],
 
-  // Daniela — Aula 01 nova (HTML)
-  'lib-daniela-aula-01': [
-    'Yesterday I reviewed my notes and practiced speaking for twenty minutes.',
-    'Next week I am going to present my project in English with confidence.',
-  ],
-
   // Paulo — Aula 01 nova (HTML)
   'lib-paulo-aula-01': [
     'I am an engineer and a researcher working on applied technology.',
