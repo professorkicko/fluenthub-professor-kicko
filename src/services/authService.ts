@@ -110,6 +110,7 @@ export function authenticateTeacher(identifier: string, password: string): AuthS
     'profkicko',
     'professor',
     'kicko',
+    'kickocampos',
     'admin',
     'professorfluenthub.com',
   ]
@@ -117,9 +118,13 @@ export function authenticateTeacher(identifier: string, password: string): AuthS
   const emailLocalPart = rawEmail.includes('@') ? normalizeUsername(rawEmail.split('@')[0]) : ''
   const expectedPin = sanitizeCredentialInput(getTeacherPin())
 
+  const isAcceptedEmailLocal =
+    Boolean(emailLocalPart) &&
+    (acceptedIds.includes(emailLocalPart) || emailLocalPart.startsWith('kicko'))
+
   if (
     !acceptedIds.includes(cleanId) &&
-    !(emailLocalPart && acceptedIds.includes(emailLocalPart)) &&
+    !isAcceptedEmailLocal &&
     rawEmail !== 'professor@fluenthub.com'
   ) {
     return null

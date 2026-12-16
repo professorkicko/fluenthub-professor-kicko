@@ -276,7 +276,7 @@ export function LoginModal({
                 id="login-teacher-id"
                 type="text"
                 required
-                autoComplete="username"
+                autoComplete="off"
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
