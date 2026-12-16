@@ -106,6 +106,11 @@ export const IMPORTED_LIBRARY_META = {
       label: 'Maria — C1 Teacher Book PRIVATE',
       folder: 'maria_c1_teacher',
     },
+    mariaListeningNeural: {
+      id: '15ahvxfZpwYgxzKNcbKDP_Hm6PT2PC1Dv',
+      label: 'Maria — B2 & C1 Listening Neural (12 MP3s US-English)',
+      folder: 'maria_listening_neural',
+    },
   },
 } as const
 
