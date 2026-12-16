@@ -91,6 +91,28 @@ describe('authService', () => {
     expect(activeResult.ok).toBe(true)
   })
 
+  it('authenticates every single one of the 12 pre-configured students in lowercase, UPPERCASE, and Title Case', () => {
+    for (const student of DEFAULT_STUDENTS) {
+      const exact = authenticateStudent(student.username, student.password, DEFAULT_STUDENTS)
+      expect(exact?.studentId).toBe(student.id)
+      expect(exact?.assignedTrackIds).toEqual(student.assignedTrackIds)
+
+      const upper = authenticateStudent(
+        student.username.toUpperCase(),
+        student.password.toUpperCase(),
+        DEFAULT_STUDENTS,
+      )
+      expect(upper?.studentId).toBe(student.id)
+
+      const mobileCap = authenticateStudent(
+        student.username.charAt(0).toUpperCase() + student.username.slice(1),
+        student.password.charAt(0).toUpperCase() + student.password.slice(1),
+        DEFAULT_STUDENTS,
+      )
+      expect(mobileCap?.studentId).toBe(student.id)
+    }
+  })
+
   it('authenticates teacher with valid identifier and case-insensitive password', () => {
     const teacher = authenticateTeacher('professorkicko', DEFAULT_TEACHER_PIN)
     expect(teacher).not.toBeNull()
@@ -100,6 +122,13 @@ describe('authService', () => {
     expect(authenticateTeacher('@ProfessorKicko', DEFAULT_TEACHER_PIN.toLowerCase())?.role).toBe(
       'teacher',
     )
+    expect(authenticateTeacher('professorkicko@gmail.com', DEFAULT_TEACHER_PIN)?.role).toBe(
+      'teacher',
+    )
+    expect(authenticateTeacher('kicko@hotmail.com', DEFAULT_TEACHER_PIN.toLowerCase())?.role).toBe(
+      'teacher',
+    )
+    expect(authenticateTeacher('kickocampos@gmail.com', DEFAULT_TEACHER_PIN)?.role).toBe('teacher')
 
     expect(authenticateTeacher('professorkicko', 'WRONG')).toBeNull()
     expect(authenticateTeacher('unknown', DEFAULT_TEACHER_PIN)).toBeNull()

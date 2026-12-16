@@ -22,6 +22,27 @@ export function getTeacherPin(): string {
   }
 }
 
+export function hasCustomTeacherPin(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const stored = window.localStorage.getItem(TEACHER_PIN_STORAGE_KEY)
+    return Boolean(
+      stored && stored.trim().toLowerCase() !== DEFAULT_TEACHER_PIN.trim().toLowerCase(),
+    )
+  } catch {
+    return false
+  }
+}
+
+export function resetTeacherPin(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(TEACHER_PIN_STORAGE_KEY)
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}
+
 export function setTeacherPin(newPin: string): void {
   const cleaned = newPin.trim()
   if (!cleaned || typeof window === 'undefined') return
@@ -89,13 +110,23 @@ export function authenticateTeacher(identifier: string, password: string): AuthS
     'profkicko',
     'professor',
     'kicko',
+    'kickocampos',
     'admin',
     'professorfluenthub.com',
   ]
   const rawEmail = sanitizeCredentialInput(identifier).toLowerCase()
+  const emailLocalPart = rawEmail.includes('@') ? normalizeUsername(rawEmail.split('@')[0]) : ''
   const expectedPin = sanitizeCredentialInput(getTeacherPin())
 
-  if (!acceptedIds.includes(cleanId) && rawEmail !== 'professor@fluenthub.com') {
+  const isAcceptedEmailLocal =
+    Boolean(emailLocalPart) &&
+    (acceptedIds.includes(emailLocalPart) || emailLocalPart.startsWith('kicko'))
+
+  if (
+    !acceptedIds.includes(cleanId) &&
+    !isAcceptedEmailLocal &&
+    rawEmail !== 'professor@fluenthub.com'
+  ) {
     return null
   }
 

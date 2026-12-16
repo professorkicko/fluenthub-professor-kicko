@@ -833,4 +833,28 @@ describe('FluentHub — Professor Kicko', () => {
 
     expect(screen.getByText(/Acesso individual · Maria/i)).toBeInTheDocument()
   })
+
+  it('lets Teacher recover access via Restaurar senha padrão if a custom PIN is stuck in localStorage', async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem('fluenthub_professor_kicko_teacher_pin_v1', 'SENHA_ANTIGA_999')
+
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    expect(
+      screen.getByText(/Este navegador possui uma senha personalizada salva/i),
+    ).toBeInTheDocument()
+
+    // Default PIN fails before reset
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/Login ou senha do professor inválidos/i)
+
+    // Clicking Restaurar senha padrão clears custom PIN and allows KICKO2026
+    await user.click(screen.getByRole('button', { name: /Restaurar senha padrão/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(/Senha padrão restaurada/i)
+
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+    expect(screen.getByRole('heading', { name: /Alunos & Turmas/i })).toBeInTheDocument()
+  })
 })
