@@ -5,9 +5,11 @@ import {
   authenticateStudent,
   authenticateStudentDetailed,
   authenticateTeacher,
+  buildStudentAccessLink,
   buildStudentInviteMessage,
   generateStudentPassword,
   generateStudentUsername,
+  parseStudentInviteFromLocation,
 } from './authService'
 
 describe('authService', () => {
@@ -39,10 +41,22 @@ describe('authService', () => {
     expect(advanced?.role).toBe('student')
     expect(advanced?.assignedTrackIds).toEqual(['food-flavors-advanced'])
 
+    // Tolerates mobile auto-capitalization, @ prefix, accents, WhatsApp zero-width chars, and nickname aliases
+    expect(
+      authenticateStudent('  @Amanda\u200B ', 'Gastro2026\uFEFF', DEFAULT_STUDENTS)?.studentId,
+    ).toBe('student-amanda')
+    expect(authenticateStudent('Ana Clára', 'EPISODE2026', DEFAULT_STUDENTS)?.studentId).toBe(
+      'student-anaclara',
+    )
+    expect(authenticateStudent('chocolate', 'Usawork2026', DEFAULT_STUDENTS)?.studentId).toBe(
+      'student-dair',
+    )
+
     // Reject wrong password or wrong username
     expect(authenticateStudent('amanda', 'wrongpass', DEFAULT_STUDENTS)).toBeNull()
     expect(authenticateStudent('amanda', '', DEFAULT_STUDENTS)).toBeNull()
     expect(authenticateStudent('unknown', 'gastro2026', DEFAULT_STUDENTS)).toBeNull()
+    expect(authenticateStudent('chocolate', 'wrongpass', DEFAULT_STUDENTS)).toBeNull()
   })
 
   it('rejects trancado and bloqueado students with explicit Portuguese status messages', () => {
@@ -77,17 +91,21 @@ describe('authService', () => {
     expect(activeResult.ok).toBe(true)
   })
 
-  it('authenticates teacher with valid identifier and password', () => {
+  it('authenticates teacher with valid identifier and case-insensitive password', () => {
     const teacher = authenticateTeacher('professorkicko', DEFAULT_TEACHER_PIN)
     expect(teacher).not.toBeNull()
     expect(teacher?.role).toBe('teacher')
     expect(teacher?.displayName).toBe('Professor Kicko')
 
+    expect(authenticateTeacher('@ProfessorKicko', DEFAULT_TEACHER_PIN.toLowerCase())?.role).toBe(
+      'teacher',
+    )
+
     expect(authenticateTeacher('professorkicko', 'WRONG')).toBeNull()
     expect(authenticateTeacher('unknown', DEFAULT_TEACHER_PIN)).toBeNull()
   })
 
-  it('generates clean usernames, passwords, and WhatsApp invite messages', () => {
+  it('generates clean usernames, passwords, WhatsApp invite messages, and cross-device direct links', () => {
     expect(generateStudentUsername('José Silva')).toBe('josesilva')
     expect(generateStudentPassword('Ana Clara')).toMatch(/^ana\d{4}$/)
 
@@ -95,5 +113,15 @@ describe('authService', () => {
     expect(invite).toContain('Amanda')
     expect(invite).toContain('amanda')
     expect(invite).toContain('gastro2026')
+    expect(invite).toContain('#acesso=')
+
+    const directLink = buildStudentAccessLink(DEFAULT_STUDENTS[11])
+    const hashPart = `#${directLink.split('#')[1] ?? ''}`
+    const parsed = parseStudentInviteFromLocation(hashPart)
+    expect(parsed).not.toBeNull()
+    expect(parsed?.id).toBe('student-maria')
+    expect(parsed?.username).toBe('maria')
+    expect(parsed?.password).toBe('mining2026')
+    expect(parsed?.assignedTrackIds).toEqual(['english-mining-engineering'])
   })
 })

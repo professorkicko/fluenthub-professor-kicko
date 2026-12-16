@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { STORAGE_KEY, getProgressStorageKey } from './hooks/useStudentProgress'
 import { STUDENTS_STORAGE_KEY } from './hooks/useStudents'
-import { DEFAULT_TEACHER_PIN } from './services/authService'
+import { DEFAULT_TEACHER_PIN, buildStudentAccessLink } from './services/authService'
 
 describe('FluentHub — Professor Kicko', () => {
   beforeEach(() => {
@@ -782,5 +782,55 @@ describe('FluentHub — Professor Kicko', () => {
     expect(
       screen.getByText(/C1 English for Mining & Engineering — Teacher’s Book PRIVATE/i),
     ).toBeInTheDocument()
+  })
+
+  it('auto-authenticates a newly created student via #acesso direct link on a fresh device and strips the hash', async () => {
+    const user = userEvent.setup()
+    const directUrl = buildStudentAccessLink({
+      id: 'student-custom-lucas',
+      name: 'Lucas Ferreira',
+      username: 'lucasferreira',
+      password: 'lucas2026',
+      level: 'A2',
+      goal: 'Inglês para viagens e trabalho',
+      nextClass: 'Terças 19h',
+      conditions: 'Particular',
+      notes: '',
+      status: 'ativo',
+      source: 'manual',
+      assignedTrackIds: ['english-for-travel'],
+      updatedAt: '2026-12-16T00:00:00.000Z',
+    })
+    const hashOnly = `#${directUrl.split('#')[1] ?? ''}`
+    window.history.replaceState({}, '', `/${hashOnly}`)
+
+    render(<App />)
+
+    // Student is logged in automatically and lands straight on their own lessons
+    expect(screen.getByText(/Acesso individual · Lucas Ferreira/i)).toBeInTheDocument()
+    expect(window.location.hash).toBe('')
+
+    // Even after logging out, Lucas can log back in manually with case-insensitive password on this device
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.type(screen.getByLabelText(/Login do aluno/i), '@LucasFerreira')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'LUCAS2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+    expect(screen.getByText(/Acesso individual · Lucas Ferreira/i)).toBeInTheDocument()
+  })
+
+  it('allows logging in seamlessly even if a user types student/teacher credentials on the opposite tab', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // Student accidentally clicks "Acesso do Professor" and types Maria's credentials
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    const teacherIdInput = screen.getByLabelText(/Login do professor/i)
+    await user.clear(teacherIdInput)
+    await user.type(teacherIdInput, 'Maria')
+    await user.type(screen.getByLabelText(/Senha do professor/i), 'Mining2026')
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    expect(screen.getByText(/Acesso individual · Maria/i)).toBeInTheDocument()
   })
 })

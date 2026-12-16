@@ -9,6 +9,7 @@ import {
   EyeOff,
   KeyRound,
   Lock,
+  MessageCircle,
   PauseCircle,
   Pencil,
   Plus,
@@ -1111,26 +1112,39 @@ export function StudentsView({
                           )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleCopyInvite(student)}
-                          className="inline-flex items-center gap-1 rounded-full bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs hover:bg-[var(--color-ivory-deep)]"
-                        >
-                          {copiedInviteId === student.id ? (
-                            <>
-                              <Check
-                                className="h-3 w-3 text-[var(--color-forest)]"
-                                aria-hidden="true"
-                              />
-                              Copiado
-                            </>
-                          ) : (
-                            <>
-                              <Share2 className="h-3 w-3" aria-hidden="true" />
-                              Copiar convite
-                            </>
-                          )}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(buildStudentInviteMessage(student))}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Enviar link direto e credenciais pelo WhatsApp"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#1f6a52] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#17513f]"
+                          >
+                            <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                            WhatsApp
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyInvite(student)}
+                            title="Copiar mensagem com link direto, login e senha"
+                            className="inline-flex items-center gap-1 rounded-full bg-[var(--color-chalk)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs hover:bg-[var(--color-ivory-deep)]"
+                          >
+                            {copiedInviteId === student.id ? (
+                              <>
+                                <Check
+                                  className="h-3 w-3 text-[var(--color-forest)]"
+                                  aria-hidden="true"
+                                />
+                                Copiado
+                              </>
+                            ) : (
+                              <>
+                                <Share2 className="h-3 w-3" aria-hidden="true" />
+                                Copiar convite
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
 

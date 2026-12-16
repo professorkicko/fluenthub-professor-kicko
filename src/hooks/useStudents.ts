@@ -4,6 +4,7 @@ import {
   generateStudentPassword,
   generateStudentUsername,
   normalizeUsername,
+  parseStudentInviteFromLocation,
 } from '../services/authService'
 import type { BookingConfig, StudentRecord } from '../types/learning'
 import type { ParsedStudentInput } from '../utils/chatgptImport'
@@ -53,22 +54,51 @@ function hydrateStudent(raw: Partial<StudentRecord>): StudentRecord {
   }
 }
 
+export function mergeInvitedStudent(
+  list: StudentRecord[],
+  invited: StudentRecord,
+): StudentRecord[] {
+  const invitedUser = normalizeUsername(invited.username)
+  const existingIdx = list.findIndex(
+    (item) => item.id === invited.id || normalizeUsername(item.username) === invitedUser,
+  )
+  if (existingIdx < 0) {
+    return [invited, ...list]
+  }
+  const existing = list[existingIdx]
+  const updated: StudentRecord = {
+    ...existing,
+    ...invited,
+    nextClass: existing.nextClass || invited.nextClass,
+    conditions: existing.conditions || invited.conditions,
+    notes: existing.notes || invited.notes,
+    updatedAt: new Date().toISOString(),
+  }
+  const next = [...list]
+  next[existingIdx] = updated
+  return next
+}
+
 function loadStudents(): StudentRecord[] {
   if (typeof window === 'undefined') return DEFAULT_STUDENTS
+  let baseList: StudentRecord[] = DEFAULT_STUDENTS
   try {
     const raw = window.localStorage.getItem(STUDENTS_STORAGE_KEY)
-    if (!raw) return DEFAULT_STUDENTS
-    const parsed = JSON.parse(raw) as unknown
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return DEFAULT_STUDENTS
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const hydrated = parsed.map((item) => hydrateStudent(item as Partial<StudentRecord>))
+        const existingIds = new Set(hydrated.map((s) => s.id))
+        const newlyAddedPresets = DEFAULT_STUDENTS.filter((preset) => !existingIds.has(preset.id))
+        baseList = [...hydrated, ...newlyAddedPresets]
+      }
     }
-    const hydrated = parsed.map((item) => hydrateStudent(item as Partial<StudentRecord>))
-    const existingIds = new Set(hydrated.map((s) => s.id))
-    const newlyAddedPresets = DEFAULT_STUDENTS.filter((preset) => !existingIds.has(preset.id))
-    return [...hydrated, ...newlyAddedPresets]
   } catch {
-    return DEFAULT_STUDENTS
+    baseList = DEFAULT_STUDENTS
   }
+
+  const invited = parseStudentInviteFromLocation(window.location.hash, window.location.search)
+  return invited ? mergeInvitedStudent(baseList, invited) : baseList
 }
 
 function loadBookingConfig(): BookingConfig {
@@ -218,6 +248,10 @@ export function useStudents() {
     [],
   )
 
+  const syncInvitedStudent = useCallback((invited: StudentRecord) => {
+    setStudents((prev) => mergeInvitedStudent(prev, invited))
+  }, [])
+
   return {
     students,
     addStudent,
@@ -225,6 +259,7 @@ export function useStudents() {
     removeStudent,
     regeneratePassword,
     importStudents,
+    syncInvitedStudent,
   }
 }
 

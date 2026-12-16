@@ -16,9 +16,14 @@ import { useClassrooms } from './hooks/useClassrooms'
 import { useMaterials } from './hooks/useMaterials'
 import { usePodcasts } from './hooks/usePodcasts'
 import { useStudentProgress } from './hooks/useStudentProgress'
-import { useBookingConfig, useStudents } from './hooks/useStudents'
+import { mergeInvitedStudent, useBookingConfig, useStudents } from './hooks/useStudents'
 import { WorksheetsProvider } from './hooks/useWorksheets'
-import { loadSession, saveSession } from './services/authService'
+import {
+  authenticateStudentDetailed,
+  loadSession,
+  parseStudentInviteFromLocation,
+  saveSession,
+} from './services/authService'
 import type {
   AuthSession,
   BookingDraft,
@@ -28,9 +33,38 @@ import type {
 } from './types/learning'
 import { buildStudentRoomSlug, isValidHttpUrl } from './utils/classroom'
 
+function stripAccessTokenFromUrl(): void {
+  if (typeof window === 'undefined') return
+  try {
+    const url = new URL(window.location.href)
+    let changed = false
+    if (url.hash.includes('acesso=')) {
+      url.hash = ''
+      changed = true
+    }
+    if (url.searchParams.has('acesso')) {
+      url.searchParams.delete('acesso')
+      changed = true
+    }
+    if (changed) {
+      const cleaned = `${url.pathname}${url.search}${url.hash}`
+      window.history.replaceState(null, '', cleaned || '/')
+    }
+  } catch {
+    // Ignore history restrictions gracefully
+  }
+}
+
 export function App() {
-  const { students, addStudent, updateStudent, removeStudent, regeneratePassword, importStudents } =
-    useStudents()
+  const {
+    students,
+    addStudent,
+    updateStudent,
+    removeStudent,
+    regeneratePassword,
+    importStudents,
+    syncInvitedStudent,
+  } = useStudents()
 
   const { groups, addGroup, updateGroup, removeGroup } = useClassrooms()
   const { materials, addMaterial, removeMaterial } = useMaterials()
@@ -43,17 +77,33 @@ export function App() {
     toggleListened: togglePodcastListened,
   } = usePodcasts()
 
-  const [session, setSession] = useState<AuthSession | null>(() => {
+  const [initialInviteState] = useState<{
+    session: AuthSession | null
+    errorMessage: string | null
+    hadInvite: boolean
+  }>(() => {
+    if (typeof window !== 'undefined') {
+      const invited = parseStudentInviteFromLocation(window.location.hash, window.location.search)
+      if (invited) {
+        const result = authenticateStudentDetailed(invited.username, invited.password, students)
+        if (result.ok) {
+          return { session: result.session, errorMessage: null, hadInvite: true }
+        }
+        return { session: null, errorMessage: result.message, hadInvite: true }
+      }
+    }
     const loaded = loadSession()
     if (loaded?.role === 'student') {
       const record = students.find((s) => s.id === loaded.studentId)
       if (record && (record.status === 'trancado' || record.status === 'bloqueado')) {
         saveSession(null)
-        return null
+        return { session: null, errorMessage: null, hadInvite: false }
       }
     }
-    return loaded
+    return { session: loaded, errorMessage: null, hadInvite: false }
   })
+
+  const [session, setSession] = useState<AuthSession | null>(initialInviteState.session)
 
   const [activeTab, setActiveTab] = useState<NavigationTab>(() =>
     session?.role === 'student' ? 'aulas' : 'inicio',
@@ -80,8 +130,11 @@ export function App() {
   const [bookingDraft, setBookingDraft] = useState<Partial<BookingDraft> | undefined>(undefined)
   const [bookingSessionId, setBookingSessionId] = useState(0)
 
-  const [loginModalOpen, setLoginModalOpen] = useState(false)
+  const [loginModalOpen, setLoginModalOpen] = useState(Boolean(initialInviteState.errorMessage))
   const [loginInitialRole, setLoginInitialRole] = useState<'student' | 'teacher'>('student')
+  const [loginInitialError, setLoginInitialError] = useState<string | null>(
+    initialInviteState.errorMessage,
+  )
   const [loginModalKey, setLoginModalKey] = useState(0)
 
   const userRole: 'visitor' | 'student' | 'teacher' = session?.role ?? 'visitor'
@@ -111,8 +164,43 @@ export function App() {
     saveSession(session)
   }, [session])
 
+  useEffect(() => {
+    if (initialInviteState.hadInvite) {
+      stripAccessTokenFromUrl()
+    }
+  }, [initialInviteState.hadInvite])
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const invited = parseStudentInviteFromLocation(window.location.hash, window.location.search)
+      if (!invited) return
+      stripAccessTokenFromUrl()
+      syncInvitedStudent(invited)
+      const merged = mergeInvitedStudent(students, invited)
+      const result = authenticateStudentDetailed(invited.username, invited.password, merged)
+      if (result.ok) {
+        setSession(result.session)
+        setSelectedLessonId(null)
+        setLessonsMode('catalog')
+        setCatalogLineFilter('ALL')
+        setLessonsViewKey((prev) => prev + 1)
+        setActiveTab('aulas')
+        setLoginModalOpen(false)
+        setLoginInitialError(null)
+      } else {
+        setLoginInitialRole('student')
+        setLoginInitialError(result.message)
+        setLoginModalKey((prev) => prev + 1)
+        setLoginModalOpen(true)
+      }
+    }
+    window.addEventListener('hashchange', handleHashChange)
+    return () => window.removeEventListener('hashchange', handleHashChange)
+  }, [students, syncInvitedStudent])
+
   const handleOpenLogin = (role: 'student' | 'teacher' = 'student') => {
     setLoginInitialRole(role)
+    setLoginInitialError(null)
     setLoginModalKey((prev) => prev + 1)
     setLoginModalOpen(true)
   }
@@ -427,9 +515,13 @@ export function App() {
           key={`login-${loginModalKey}`}
           isOpen={loginModalOpen}
           initialRole={loginInitialRole}
+          initialErrorMessage={loginInitialError}
           students={students}
           onAuthenticated={handleAuthenticated}
-          onClose={() => setLoginModalOpen(false)}
+          onClose={() => {
+            setLoginModalOpen(false)
+            setLoginInitialError(null)
+          }}
         />
       </div>
     </WorksheetsProvider>
