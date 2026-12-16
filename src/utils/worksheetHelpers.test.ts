@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { WorksheetSubmission } from '../types/learning'
+import type { AuthSession, WorksheetSubmission } from '../types/learning'
 import {
   buildSmoothSvgPath,
   buildWorksheetWhatsAppUrl,
+  canAccessStudentWorkspace,
   isPointNearStroke,
   makeWorksheetId,
   parseWorksheetPackage,
@@ -88,5 +89,31 @@ describe('worksheetHelpers', () => {
     }
     expect(isPointNearStroke({ xPercent: 31, yPercent: 40.5 }, stroke)).toBe(true)
     expect(isPointNearStroke({ xPercent: 75, yPercent: 80 }, stroke)).toBe(false)
+  })
+
+  it('enforces strict per-student isolation so only the owning student and Teacher can access a student copy', () => {
+    const mariaSession: AuthSession = {
+      role: 'student',
+      userId: 'student:student-maria',
+      displayName: 'Maria',
+      username: 'maria',
+      studentId: 'student-maria',
+      assignedTrackIds: ['english-mining-engineering'],
+      provider: 'local',
+    }
+    const teacherSession: AuthSession = {
+      role: 'teacher',
+      userId: 'teacher:professor-kicko',
+      displayName: 'Professor Kicko',
+      username: 'professor',
+      provider: 'local',
+    }
+
+    expect(canAccessStudentWorkspace(null, 'student-maria')).toBe(false)
+    expect(canAccessStudentWorkspace(mariaSession, 'student-maria')).toBe(true)
+    expect(canAccessStudentWorkspace(mariaSession, 'student-dair')).toBe(false)
+    expect(canAccessStudentWorkspace(mariaSession, 'student-danilo')).toBe(false)
+    expect(canAccessStudentWorkspace(teacherSession, 'student-maria')).toBe(true)
+    expect(canAccessStudentWorkspace(teacherSession, 'student-dair')).toBe(true)
   })
 })

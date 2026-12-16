@@ -107,13 +107,14 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
     password: 'roadie2026',
     level: 'A1',
     goal: 'Roadie English · Inglês para roadies, artistas e eventos',
-    nextClass: 'A combinar · Unidade 1',
+    nextClass: 'A combinar · Unidade 2 (Aulas 5 a 8)',
     conditions: 'Particular · Inglês técnico para eventos e bastidores · Horário flexível',
-    notes: '4 aulas desenvolvidas (Unit 1 – Welcome to the Crew) com gramática e vocabulário.',
+    notes:
+      '8 aulas desenvolvidas (Unit 1 – Welcome to the Crew e Unit 2 – Backstage Equipment) com gramática e vocabulário.',
     status: 'ativo',
     source: 'preset',
     assignedTrackIds: ['roadie-english'],
-    updatedAt: '2026-12-11T00:00:00.000Z',
+    updatedAt: '2026-12-15T00:00:00.000Z',
   },
   {
     id: 'student-venceslau',
@@ -174,5 +175,22 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
     source: 'preset',
     assignedTrackIds: ['food-flavors-advanced'],
     updatedAt: '2026-12-11T00:00:00.000Z',
+  },
+  {
+    id: 'student-maria',
+    name: 'Maria',
+    username: 'maria',
+    password: 'mining2026',
+    level: 'B2',
+    goal: 'English for Mining & Engineering (B2 & C1 · 12 unidades com listening)',
+    nextClass: 'Estudo guiado B2 → C1 · 12 unidades',
+    conditions:
+      'Curso personalizado · B2 & C1 com Student Book, Practice Workbook, Grammar Book e 12 áudios MP3',
+    notes:
+      '12 unidades completas (6 B2 + 6 C1) de inglês técnico para mineração, britagem e engenharia geotécnica com player de áudio.',
+    status: 'ativo',
+    source: 'preset',
+    assignedTrackIds: ['english-mining-engineering'],
+    updatedAt: '2026-12-15T00:00:00.000Z',
   },
 ]

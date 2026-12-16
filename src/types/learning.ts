@@ -235,3 +235,51 @@ export interface WorksheetSubmission {
   gradedAt?: string
   updatedAt: string
 }
+
+export type ModuleExerciseType = 'fill-blank' | 'multiple-choice' | 'error-fix'
+
+export interface ModuleExerciseQuestion {
+  id: string
+  lessonCode: string
+  lessonTitle: string
+  type: ModuleExerciseType
+  promptPt: string
+  sentenceTemplate?: string
+  wrongSentence?: string
+  options?: string[]
+  correctAnswers: string[]
+  audioPhrase?: string
+  explanationPt: string
+}
+
+export interface ModuleAssessmentAnswerResult {
+  questionId: string
+  lessonCode: string
+  lessonTitle: string
+  type: ModuleExerciseType
+  promptPt: string
+  userAnswer: string
+  expectedAnswer: string
+  isCorrect: boolean
+  explanationPt: string
+  audioPhrase?: string
+}
+
+export interface ModuleAssessmentSubmission {
+  id: string
+  studentId: string
+  studentName: string
+  trackId: string
+  moduleKey: string
+  moduleTitle: string
+  lessonCodes: string[]
+  scorePercent: number
+  correctCount: number
+  totalQuestions: number
+  passed: boolean
+  attempts: number
+  bestScorePercent: number
+  results: ModuleAssessmentAnswerResult[]
+  completedAt: string
+  updatedAt: string
+}

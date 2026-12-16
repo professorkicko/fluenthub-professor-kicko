@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type {
   AuthSession,
   LessonMaterial,
+  ModuleAssessmentSubmission,
   StudentRecord,
   WorksheetStroke,
   WorksheetSubmission,
@@ -9,6 +10,19 @@ import type {
 } from '../types/learning'
 
 export const WORKSHEETS_STORAGE_KEY = 'fluenthub_professor_kicko_worksheets_v1'
+
+/**
+ * Enforces strict per-student isolation: ONLY the authenticated student who owns
+ * the copy or Professor Kicko (role === 'teacher') may read or mutate that copy.
+ */
+export function canAccessStudentWorkspace(
+  session: AuthSession | null,
+  targetStudentId: string,
+): boolean {
+  if (!session || !targetStudentId) return false
+  if (session.role === 'teacher') return true
+  return session.role === 'student' && session.studentId === targetStudentId
+}
 
 export function makeWorksheetId(studentId: string, materialId: string): string {
   return `${studentId}::${materialId}`
@@ -128,12 +142,22 @@ export interface WorksheetsContextValue {
   session: AuthSession | null
   students: StudentRecord[]
   submissions: WorksheetSubmission[]
+  moduleAssessments: ModuleAssessmentSubmission[]
   pendingReviewCount: number
   getSubmission: (studentId: string, materialId: string) => WorksheetSubmission | undefined
-  saveDraft: (input: SaveWorksheetDraftInput) => WorksheetSubmission
-  submitForReview: (input: SaveWorksheetDraftInput) => WorksheetSubmission
-  gradeSubmission: (input: GradeWorksheetInput) => WorksheetSubmission
+  saveDraft: (input: SaveWorksheetDraftInput) => WorksheetSubmission | null
+  submitForReview: (input: SaveWorksheetDraftInput) => WorksheetSubmission | null
+  gradeSubmission: (input: GradeWorksheetInput) => WorksheetSubmission | null
+  resetStudentCopy: (studentId: string, materialId: string) => boolean
   importPackage: (rawJson: string) => WorksheetSubmission | null
+  getModuleAssessment: (
+    studentId: string,
+    moduleKey: string,
+  ) => ModuleAssessmentSubmission | undefined
+  saveModuleAssessment: (
+    submission: ModuleAssessmentSubmission,
+  ) => ModuleAssessmentSubmission | null
+  resetModuleAssessment: (studentId: string, moduleKey: string) => boolean
 }
 
 export const WorksheetsContext = createContext<WorksheetsContextValue | null>(null)

@@ -85,14 +85,14 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
 
-  it('includes all 406 imported Google Drive materials across 11 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
+  it('includes all 418 imported Google Drive materials across 12 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
     const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
-    expect(DEFAULT_MATERIALS).toHaveLength(406)
+    expect(DEFAULT_MATERIALS).toHaveLength(418)
 
     const teacherOnlyFiles = DEFAULT_MATERIALS.filter((m) => m.teacherOnly)
     const studentFiles = DEFAULT_MATERIALS.filter((m) => !m.teacherOnly)
-    expect(studentFiles).toHaveLength(226)
-    expect(teacherOnlyFiles).toHaveLength(180)
+    expect(studentFiles).toHaveLength(235)
+    expect(teacherOnlyFiles).toHaveLength(183)
 
     const amandaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-amanda', [
       'higher-gastronomy',
@@ -143,6 +143,45 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(dairVisible.some((m) => m.fileName === 'Dair_Volume_4_Vocabulario.pdf')).toBe(true)
     expect(dairVisible.some((m) => m.fileName === 'Dair_Volume_4_Professor.pdf')).toBe(false)
     expect(teacherOnlyFiles.some((m) => m.fileName === 'Dair_Volume_4_Professor.pdf')).toBe(true)
+
+    const daniloVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-danilo', [
+      'roadie-english',
+    ])
+    expect(daniloVisible).toHaveLength(15)
+    expect(daniloVisible.every((m) => m.studentId === 'student-danilo')).toBe(true)
+    expect(daniloVisible.some((m) => m.teacherOnly)).toBe(false)
+    expect(
+      daniloVisible.some((m) => m.fileName === 'Danilo_Leao_Unidade_02_01_Livro_do_Aluno.pdf'),
+    ).toBe(true)
+    expect(
+      daniloVisible.some((m) => m.fileName === 'Danilo_Leao_Unidade_02_02_Livro_do_Professor.pdf'),
+    ).toBe(false)
+    expect(
+      teacherOnlyFiles.some(
+        (m) => m.fileName === 'Danilo_Leao_Unidade_02_02_Livro_do_Professor.pdf',
+      ),
+    ).toBe(true)
+
+    const mariaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-maria', [
+      'english-mining-engineering',
+    ])
+    expect(mariaVisible).toHaveLength(6)
+    expect(mariaVisible.every((m) => m.studentId === 'student-maria')).toBe(true)
+    expect(mariaVisible.some((m) => m.teacherOnly)).toBe(false)
+    expect(mariaVisible.some((m) => m.fileName === 'Maria_B2_01_Student_Book.pdf')).toBe(true)
+    expect(mariaVisible.some((m) => m.fileName === 'Maria_C1_01_Student_Book.pdf')).toBe(true)
+    expect(mariaVisible.some((m) => m.fileName === 'Maria_B2_04_Teacher_Book_PRIVATE.pdf')).toBe(
+      false,
+    )
+    expect(mariaVisible.some((m) => m.fileName === 'Maria_C1_04_Teacher_Book_PRIVATE.pdf')).toBe(
+      false,
+    )
+    expect(
+      teacherOnlyFiles.some((m) => m.fileName === 'Maria_B2_04_Teacher_Book_PRIVATE.pdf'),
+    ).toBe(true)
+    expect(
+      teacherOnlyFiles.some((m) => m.fileName === 'Maria_C1_04_Teacher_Book_PRIVATE.pdf'),
+    ).toBe(true)
 
     const pauloVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-paulo', [
       'engenharia-pesquisa',

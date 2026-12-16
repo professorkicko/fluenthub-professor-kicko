@@ -11,10 +11,10 @@ import {
 } from './authService'
 
 describe('authService', () => {
-  it('pre-configures all 11 individual student accounts with unique logins, passwords, and exclusive tracks', () => {
-    expect(DEFAULT_STUDENTS).toHaveLength(11)
+  it('pre-configures all 12 individual student accounts with unique logins, passwords, and exclusive tracks', () => {
+    expect(DEFAULT_STUDENTS).toHaveLength(12)
     const usernames = new Set(DEFAULT_STUDENTS.map((s) => s.username))
-    expect(usernames.size).toBe(11)
+    expect(usernames.size).toBe(12)
     for (const student of DEFAULT_STUDENTS) {
       expect(student.password.length).toBeGreaterThanOrEqual(6)
       expect(student.assignedTrackIds).toHaveLength(1)
@@ -27,6 +27,12 @@ describe('authService', () => {
     expect(amanda?.role).toBe('student')
     expect(amanda?.displayName).toBe('Amanda')
     expect(amanda?.assignedTrackIds).toEqual(['higher-gastronomy'])
+
+    const maria = authenticateStudent('maria', 'mining2026', DEFAULT_STUDENTS)
+    expect(maria).not.toBeNull()
+    expect(maria?.role).toBe('student')
+    expect(maria?.displayName).toBe('Maria')
+    expect(maria?.assignedTrackIds).toEqual(['english-mining-engineering'])
 
     const advanced = authenticateStudent('gastronomia', 'avancado2026', DEFAULT_STUDENTS)
     expect(advanced).not.toBeNull()

@@ -2,6 +2,7 @@ import {
   Ban,
   Calendar,
   Check,
+  ClipboardCheck,
   Copy,
   Download,
   Eye,
@@ -44,6 +45,7 @@ import {
   type ParsedStudentInput,
   parseChatGptStudents,
 } from '../utils/chatgptImport'
+import { useWorksheetsContext } from '../utils/worksheetHelpers'
 import { TeacherGroupsPanel } from './TeacherGroupsPanel'
 
 interface StudentsViewProps {
@@ -58,6 +60,7 @@ interface StudentsViewProps {
   onImportStudents: (incoming: ParsedStudentInput[]) => { added: number; updated: number }
   onScheduleForStudent: (draft: Partial<BookingDraft>) => void
   onOpenLiveRoom: (student: StudentRecord) => void
+  onInspectStudentWork?: (student: StudentRecord) => void
   onAddGroup: (input: CreateClassroomGroupInput) => void
   onUpdateGroup: (id: string, patch: Partial<CreateClassroomGroupInput>) => void
   onRemoveGroup: (id: string) => void
@@ -112,11 +115,13 @@ export function StudentsView({
   onImportStudents,
   onScheduleForStudent,
   onOpenLiveRoom,
+  onInspectStudentWork,
   onAddGroup,
   onUpdateGroup,
   onRemoveGroup,
   onOpenGroupLiveRoom,
 }: StudentsViewProps) {
+  const worksheetCtx = useWorksheetsContext()
   const [sectionTab, setSectionTab] = useState<'students' | 'groups'>('students')
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState<'ALL' | StudentCefrLevel>('ALL')
@@ -1143,6 +1148,33 @@ export function StudentsView({
                       </div>
                     )}
 
+                    {/* Per-Student Saved PDFs & Module Auto-Corrections Summary */}
+                    {(() => {
+                      const studentPdfs =
+                        worksheetCtx?.submissions.filter((s) => s.studentId === student.id) ?? []
+                      const studentMods =
+                        worksheetCtx?.moduleAssessments.filter((a) => a.studentId === student.id) ??
+                        []
+                      if (studentPdfs.length === 0 && studentMods.length === 0) return null
+                      const avgMod =
+                        studentMods.length > 0
+                          ? Math.round(
+                              studentMods.reduce((acc, m) => acc + m.scorePercent, 0) /
+                                studentMods.length,
+                            )
+                          : null
+                      return (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-forest)]/25 bg-[var(--color-forest-soft)]/50 px-3 py-2 text-[11px] font-semibold text-[var(--color-forest)]">
+                          <ClipboardCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            {studentPdfs.length} PDF(s) salvos · {studentMods.length} módulo(s)
+                            autocorrigido(s)
+                            {avgMod !== null ? ` (média ${avgMod}%)` : ''}
+                          </span>
+                        </div>
+                      )
+                    })()}
+
                     {student.notes && (
                       <p className="mt-3 text-xs leading-relaxed text-[var(--color-slate-muted)]">
                         {student.notes}
@@ -1160,6 +1192,19 @@ export function StudentsView({
                         <Video className="h-3.5 w-3.5" aria-hidden="true" />
                         Sala ao Vivo
                       </button>
+                      {onInspectStudentWork && (
+                        <button
+                          type="button"
+                          onClick={() => onInspectStudentWork(student)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-3.5 py-2 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ivory-deep)]"
+                        >
+                          <ClipboardCheck
+                            className="h-3.5 w-3.5 text-[var(--color-forest)]"
+                            aria-hidden="true"
+                          />
+                          Exercícios &amp; Correções
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() =>

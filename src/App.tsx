@@ -70,6 +70,12 @@ export function App() {
     useState<ActiveClassroomTarget | null>(null)
   const [classroomViewKey, setClassroomViewKey] = useState(0)
 
+  const [materialsInitialTab, setMaterialsInitialTab] = useState<'materials' | 'submissions'>(
+    'materials',
+  )
+  const [materialsInitialStudentFilter, setMaterialsInitialStudentFilter] = useState<string>('ALL')
+  const [materialsViewKey, setMaterialsViewKey] = useState(0)
+
   const [bookingModalOpen, setBookingModalOpen] = useState(false)
   const [bookingDraft, setBookingDraft] = useState<Partial<BookingDraft> | undefined>(undefined)
   const [bookingSessionId, setBookingSessionId] = useState(0)
@@ -131,6 +137,11 @@ export function App() {
     if (tab === 'sala') {
       setInitialClassroomTarget(null)
       setClassroomViewKey((prev) => prev + 1)
+    }
+    if (tab === 'materiais') {
+      setMaterialsInitialTab('materials')
+      setMaterialsInitialStudentFilter('ALL')
+      setMaterialsViewKey((prev) => prev + 1)
     }
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -337,10 +348,13 @@ export function App() {
 
           {activeTab === 'materiais' && (
             <MaterialsView
+              key={materialsViewKey}
               session={session}
               students={students}
               materials={materials}
               activeStudentTracks={activeAllowedTracks}
+              initialTab={materialsInitialTab}
+              initialStudentFilter={materialsInitialStudentFilter}
               onAddMaterial={addMaterial}
               onRemoveMaterial={removeMaterial}
               onRequireLogin={handleOpenLogin}
@@ -360,6 +374,13 @@ export function App() {
               onImportStudents={importStudents}
               onScheduleForStudent={(draft) => handleOpenBooking(draft)}
               onOpenLiveRoom={handleOpenStudentLiveRoom}
+              onInspectStudentWork={(student) => {
+                setMaterialsInitialTab('submissions')
+                setMaterialsInitialStudentFilter(student.id)
+                setMaterialsViewKey((prev) => prev + 1)
+                setActiveTab('materiais')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
               onAddGroup={addGroup}
               onUpdateGroup={updateGroup}
               onRemoveGroup={removeGroup}
@@ -374,6 +395,13 @@ export function App() {
               onToggleStudyDay={toggleStudyDay}
               onOpenLesson={handleOpenLesson}
               onGoToPractice={handleStartQuiz}
+              onGoToMaterials={() => {
+                setMaterialsInitialTab('submissions')
+                setMaterialsInitialStudentFilter('ALL')
+                setMaterialsViewKey((prev) => prev + 1)
+                setActiveTab('materiais')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
               onResetProgress={resetProgress}
             />
           )}

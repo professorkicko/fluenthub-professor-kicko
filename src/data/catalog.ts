@@ -174,8 +174,8 @@ export const CATALOG_TRACKS: CatalogTrack[] = [
     title: 'Roadie English · Eventos & Bastidores',
     levelRange: 'A1',
     description:
-      '4 aulas para trabalho com equipes técnicas internacionais, equipamentos e instruções de palco.',
-    lessonCount: 4,
+      '8 aulas (Unidades 1 e 2) para trabalho com equipes técnicas internacionais, equipamentos de áudio, inventário e bastidores.',
+    lessonCount: 8,
   },
   {
     id: 'english-for-travel',
@@ -226,6 +226,16 @@ export const CATALOG_TRACKS: CatalogTrack[] = [
     description:
       'Diagnóstico pedagógico inicial focado em apresentação de pesquisa acadêmica e necessidades de engenharia.',
     lessonCount: 1,
+  },
+  {
+    id: 'english-mining-engineering',
+    codePrefix: 'MIN',
+    lineId: 'professional',
+    title: 'Maria · English for Mining & Engineering (B2–C1)',
+    levelRange: 'B2–C1',
+    description:
+      '12 unidades personalizadas (6 B2 + 6 C1) de inglês técnico para mineração, britagem, projetos geotécnicos e comunicação executiva com áudios MP3.',
+    lessonCount: 12,
   },
   {
     id: 'ingles-na-pratica',
@@ -6442,6 +6452,375 @@ export const CATALOG_LESSONS: CatalogLesson[] = [
     englishSamples: ["Check the cable. Don't move the case."],
     professorTip: 'Confirme instruções quando tiver dúvidas.',
     reviewTask: 'Simule uma conversa antes do show.',
+  },
+  {
+    id: 'rod-05',
+    code: 'ROD-05',
+    lineId: 'professional',
+    trackId: 'roadie-english',
+    trackTitle: 'Roadie English · Eventos & Bastidores',
+    moduleTitle: 'Unidade 2 — Backstage Equipment',
+    number: '05',
+    title: 'Instruments & Accessories',
+    level: 'A1',
+    objective: 'Identificar instrumentos e acessórios e pedir itens usando a/an, plural e some.',
+    contentAndExamples:
+      'I need a tuner and two picks. / And a set of strings. / Here you are. / Anything else?',
+    englishSamples: [
+      'I need a tuner and two picks.',
+      'And a set of strings.',
+      'Here you are.',
+      'Anything else?',
+    ],
+    professorTip:
+      'Use a antes de som de consoante (a bass, a drum kit) e an antes de som de vogal (an amp); não use a/an no plural.',
+    reviewTask:
+      'Escolha quatro acessórios reais de palco e grave quatro pedidos começando com I need.',
+  },
+  {
+    id: 'rod-06',
+    code: 'ROD-06',
+    lineId: 'professional',
+    trackId: 'roadie-english',
+    trackTitle: 'Roadie English · Eventos & Bastidores',
+    moduleTitle: 'Unidade 2 — Backstage Equipment',
+    number: '06',
+    title: 'Audio Gear',
+    level: 'A1',
+    objective: 'Identificar equipamentos de áudio e checar funcionamento com It is / They are.',
+    contentAndExamples:
+      "Is the microphone working? / Yes, it is. / Is the amp on? / No, it isn't. / Are the cables ready? / Yes, they are.",
+    englishSamples: [
+      'Is the microphone working?',
+      'Is the amp on?',
+      'Are the cables ready?',
+      'Yes, they are.',
+    ],
+    professorTip:
+      "Use it para um equipamento (Is the amp on? No, it isn't) e they para vários (Are the cables ready? Yes, they are).",
+    reviewTask:
+      'Grave três perguntas de checagem de áudio e três respostas curtas com it is / they are.',
+  },
+  {
+    id: 'rod-07',
+    code: 'ROD-07',
+    lineId: 'professional',
+    trackId: 'roadie-english',
+    trackTitle: 'Roadie English · Eventos & Bastidores',
+    moduleTitle: 'Unidade 2 — Backstage Equipment',
+    number: '07',
+    title: 'Equipment Check',
+    level: 'A1',
+    objective:
+      'Confirmar estoque, quantidades e itens faltantes com There is / There are e How many?.',
+    contentAndExamples:
+      'How many cables are there? / There are three cables. / Is there an adapter? / Yes, there is. / We need one more.',
+    englishSamples: [
+      'How many cables are there?',
+      'There are three cables.',
+      'Is there an adapter?',
+      'We need one more.',
+    ],
+    professorTip:
+      'Use How many + plural para quantidade e There is (singular) / There are (plural); lembre-se de battery → batteries.',
+    reviewTask:
+      'Simule um inventário de bastidores informando quantos cabos, pilhas e adaptadores faltam.',
+  },
+  {
+    id: 'rod-08',
+    code: 'ROD-08',
+    lineId: 'professional',
+    trackId: 'roadie-english',
+    trackTitle: 'Roadie English · Eventos & Bastidores',
+    moduleTitle: 'Unidade 2 — Backstage Equipment',
+    number: '08',
+    title: 'Find the Gear',
+    level: 'A1',
+    objective:
+      'Localizar equipamentos e confirmar solicitações com Where is / Where are e preposições.',
+    contentAndExamples:
+      "Where is the tuner? / It's on the flight case. / Where are the cables? / They're in the case. / Copy that.",
+    englishSamples: [
+      'Where is the tuner?',
+      "It's on the flight case.",
+      'Where are the cables?',
+      "They're in the case.",
+    ],
+    professorTip:
+      'Use in (dentro), on (sobre), under (embaixo), next to (ao lado) e near (perto); confirme sempre com Copy that.',
+    reviewTask:
+      'Descreva a localização de afinador, adaptador e retorno de palco usando on, in e next to.',
+  },
+  {
+    id: 'min-01',
+    code: 'MIN-01',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível B2 — Unidades 01 a 06',
+    number: '01',
+    title: 'Project identity & scope',
+    level: 'B2',
+    objective:
+      'Introduce your role, explain project scope and deliverables without overexplaining.',
+    contentAndExamples:
+      'Our scope covers geotechnical review and crushing plant interfaces. — Nosso escopo cobre revisão geotécnica e interfaces da planta de britagem.',
+    englishSamples: [
+      'Our scope covers geotechnical review and crushing plant interfaces.',
+      'Let me outline the core deliverables for this phase.',
+    ],
+    professorTip:
+      'Defina papel, escopo e entregas em frases diretas sem traduzir literalmente estruturas longas do português.',
+    reviewTask:
+      'Ouça B2_01_Listening.mp3 e apresente em 60 segundos o escopo e as entregas do seu projeto atual.',
+  },
+  {
+    id: 'min-02',
+    code: 'MIN-02',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível B2 — Unidades 01 a 06',
+    number: '02',
+    title: 'Crushing & process vocabulary',
+    level: 'B2',
+    objective:
+      'Describe crushing and process relationships clearly for technical and nontechnical audiences.',
+    contentAndExamples:
+      'Primary crushing reduces ore size before screening and secondary conveying. — A britagem primária reduz o tamanho do minério antes do peneiramento e transporte secundário.',
+    englishSamples: [
+      'Primary crushing reduces ore size before screening and secondary conveying.',
+      'Throughput depends on feed consistency and equipment availability.',
+    ],
+    professorTip:
+      'Conecte etapas do processo com verbos precisos (reduces, feeds, separates, discharges) para manter clareza técnica.',
+    reviewTask:
+      'Ouça B2_02_Listening.mp3 e explique a relação entre britagem primária, peneiramento e capacidade operacional.',
+  },
+  {
+    id: 'min-03',
+    code: 'MIN-03',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível B2 — Unidades 01 a 06',
+    number: '03',
+    title: 'Project updates & deadlines',
+    level: 'B2',
+    objective: 'Distinguish completed work, ongoing reviews and future plans in project updates.',
+    contentAndExamples:
+      'We completed the field inspection yesterday and we have been reviewing the data since Monday. — Concluímos a inspeção ontem e estamos revisando os dados desde segunda.',
+    englishSamples: [
+      'We completed the field inspection yesterday.',
+      'We have been reviewing the geotechnical data since Monday.',
+    ],
+    professorTip:
+      'Use Simple Past para entregas fechadas, Present Perfect Continuous para revisões em andamento e will/going to para próximos marcos.',
+    reviewTask:
+      'Ouça B2_03_Listening.mp3 e redija um status update curto separando concluído, em andamento e próximo prazo.',
+  },
+  {
+    id: 'min-04',
+    code: 'MIN-04',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível B2 — Unidades 01 a 06',
+    number: '04',
+    title: 'Meetings & clarification',
+    level: 'B2',
+    objective:
+      'Ask precise questions and diplomatically check understanding in international meetings.',
+    contentAndExamples:
+      'Just to confirm, are we prioritizing the drainage layout before finalizing the foundation specs? — Só para confirmar, vamos priorizar a drenagem antes das especificações de fundação?',
+    englishSamples: [
+      'Just to confirm, are we prioritizing the drainage layout first?',
+      'Could you clarify which assumption applies to the new bench design?',
+    ],
+    professorTip:
+      'Use marcadores diplomáticos (Just to confirm, Could you clarify, If I understand correctly) para evitar ruídos em reuniões técnicas.',
+    reviewTask:
+      'Ouça B2_04_Listening.mp3 e formule três perguntas de esclarecimento diplomáticas para uma reunião de revisão.',
+  },
+  {
+    id: 'min-05',
+    code: 'MIN-05',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível B2 — Unidades 01 a 06',
+    number: '05',
+    title: 'Reporting evidence & uncertainty',
+    level: 'B2',
+    objective: 'Qualify claims and distinguish direct observations from technical interpretations.',
+    contentAndExamples:
+      'The measurements indicate localized settlement, although further monitoring is required. — As medições indicam recalque localizado, embora monitoramento adicional seja necessário.',
+    englishSamples: [
+      'The measurements indicate localized settlement.',
+      'Further monitoring is required before confirming the root cause.',
+    ],
+    professorTip:
+      'Separe observação (The measurements show...) de interpretação (This suggests...) usando verbos de evidência.',
+    reviewTask:
+      'Ouça B2_05_Listening.mp3 e reescreva duas afirmações absolutas usando linguagem qualificada de evidência.',
+  },
+  {
+    id: 'min-06',
+    code: 'MIN-06',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível B2 — Unidades 01 a 06',
+    number: '06',
+    title: 'B2 performance lab',
+    level: 'B2',
+    objective: 'Integrate B2 mining engineering language and practice structured exam-style tasks.',
+    contentAndExamples:
+      'Based on the current schedule, we can deliver the revised report by Friday afternoon. — Com base no cronograma atual, podemos entregar o relatório revisado até sexta à tarde.',
+    englishSamples: [
+      'Based on the current schedule, we can deliver the revised report by Friday.',
+      'Let us review the key risks and mitigation steps together.',
+    ],
+    professorTip:
+      'Em avaliações B2, organize respostas em três blocos: contexto, evidência principal e recomendação prática.',
+    reviewTask:
+      'Ouça B2_06_Listening.mp3 e conclua o laboratório de desempenho B2 e a autocorreção do módulo.',
+  },
+  {
+    id: 'min-07',
+    code: 'MIN-07',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível C1 — Unidades 01 a 06',
+    number: '07',
+    title: 'Technical precision & hedging',
+    level: 'C1',
+    objective: 'Use calibrated C1 hedging language to convey uncertainty without sounding evasive.',
+    contentAndExamples:
+      'Available data tends to support a conservative slope angle, pending additional core testing. — Os dados disponíveis tendem a sustentar um ângulo conservador, pendente de novos ensaios.',
+    englishSamples: [
+      'Available data tends to support a conservative slope angle.',
+      'This conclusion remains provisional pending additional core testing.',
+    ],
+    professorTip:
+      'Hedging em nível C1 não é insegurança: é precisão técnica (tends to support, remains provisional, pending verification).',
+    reviewTask:
+      'Ouça C1_01_Listening.mp3 e redija um resumo executivo de 4 linhas usando hedging técnico preciso.',
+  },
+  {
+    id: 'min-08',
+    code: 'MIN-08',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível C1 — Unidades 01 a 06',
+    number: '08',
+    title: 'Crushing project interfaces',
+    level: 'C1',
+    objective:
+      'Frame technical information for multiple audiences and distinguish scope from assumptions.',
+    contentAndExamples:
+      'While civil works remain within our scope, power supply integration relies on external assumptions. — Embora as obras civis sigam no nosso escopo, a integração elétrica depende de premissas externas.',
+    englishSamples: [
+      'While civil works remain within our scope, power integration relies on external assumptions.',
+      'We need clear alignment across structural, mechanical, and geotechnical teams.',
+    ],
+    professorTip:
+      'Explicite sempre o limite entre escopo contratual (within scope) e premissas de interface (assumptions / dependencies).',
+    reviewTask:
+      'Ouça C1_02_Listening.mp3 e adapte uma explicação técnica de interface para diretoria e para equipe de campo.',
+  },
+  {
+    id: 'min-09',
+    code: 'MIN-09',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível C1 — Unidades 01 a 06',
+    number: '09',
+    title: 'Negotiation & complex meetings',
+    level: 'C1',
+    objective:
+      'Use conditional, diplomatic C1 language to explore alternatives and reach consensus.',
+    contentAndExamples:
+      'Were we to phase the commissioning, we could mitigate schedule pressure without compromising safety. — Se faseássemos o comissionamento, poderíamos mitigar a pressão de prazo sem comprometer a segurança.',
+    englishSamples: [
+      'If we phased the commissioning, we could mitigate schedule pressure without compromising safety.',
+      'Would you be open to exploring a phased handover option?',
+    ],
+    professorTip:
+      'Use condicionais diplomáticas (Would you be open to..., If we phased...) para negociar alternativas mantendo rigor de segurança.',
+    reviewTask:
+      'Ouça C1_03_Listening.mp3 e proponha duas concessões diplomáticas para destravar um impasse de cronograma.',
+  },
+  {
+    id: 'min-10',
+    code: 'MIN-10',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível C1 — Unidades 01 a 06',
+    number: '10',
+    title: 'Executive reports & argumentation',
+    level: 'C1',
+    objective: 'Write concise, cohesive executive arguments and evaluate technical alternatives.',
+    contentAndExamples:
+      'Option B requires higher upfront capital; nevertheless, it lowers long-term maintenance risk substantially. — A Opção B exige maior capital inicial; ainda assim, reduz substancialmente o risco de manutenção.',
+    englishSamples: [
+      'Option B requires higher upfront capital; nevertheless, it lowers long-term risk substantially.',
+      'On balance, the evidence favors the reinforced retaining structure.',
+    ],
+    professorTip:
+      'Estruture relatórios executivos com recomendação no topo (BLUF), contraste objetivo (nevertheless, by contrast) e critério de decisão.',
+    reviewTask:
+      'Ouça C1_04_Listening.mp3 e compare duas alternativas técnicas em um parágrafo executivo coeso.',
+  },
+  {
+    id: 'min-11',
+    code: 'MIN-11',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível C1 — Unidades 01 a 06',
+    number: '11',
+    title: 'Reasoning & professional fluency',
+    level: 'C1',
+    objective:
+      'Use advanced narrative grammar and draw careful inferences under complex scenarios.',
+    contentAndExamples:
+      'Had the sensor been calibrated earlier, the anomaly might have been detected prior to shutdown. — Se o sensor tivesse sido calibrado antes, a anomalia poderia ter sido detectada antes da parada.',
+    englishSamples: [
+      'Had the sensor been calibrated earlier, the anomaly might have been detected sooner.',
+      'The sequence of readings points to a gradual drainage blockage.',
+    ],
+    professorTip:
+      'Domine modais de dedução no passado (might have been, must have caused) e inversões condicionais (Had...) para análises de causa raiz.',
+    reviewTask:
+      'Ouça C1_05_Listening.mp3 e construa uma análise de causa raiz com duas inferências cautelosas no passado.',
+  },
+  {
+    id: 'min-12',
+    code: 'MIN-12',
+    lineId: 'professional',
+    trackId: 'english-mining-engineering',
+    trackTitle: 'Maria · English for Mining & Engineering (B2–C1)',
+    moduleTitle: 'Nível C1 — Unidades 01 a 06',
+    number: '12',
+    title: 'C1 certification performance lab',
+    level: 'C1',
+    objective:
+      'Apply nuanced C1 mining engineering language under timed conditions and evaluate progress.',
+    contentAndExamples:
+      'To synthesize both perspectives, safety compliance must govern any schedule adjustment. — Para sintetizar ambas as perspectivas, a conformidade de segurança deve reger qualquer ajuste de prazo.',
+    englishSamples: [
+      'To synthesize both perspectives, safety compliance must govern any schedule adjustment.',
+      'I can defend technical recommendations concisely under executive scrutiny.',
+    ],
+    professorTip:
+      'No laboratório C1, priorize precisão lexical, coesão natural e autonomia argumentativa sob tempo controlado.',
+    reviewTask:
+      'Ouça C1_06_Listening.mp3, complete o simulado C1 e valide seu domínio na autocorreção do módulo.',
   },
   {
     id: 'trv-01',
