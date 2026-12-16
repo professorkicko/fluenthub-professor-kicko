@@ -85,14 +85,32 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
 
-  it('includes all 418 imported Google Drive materials across 12 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
+  it('includes all 426 imported Google Drive materials across 12 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
     const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
-    expect(DEFAULT_MATERIALS).toHaveLength(418)
+    expect(DEFAULT_MATERIALS).toHaveLength(426)
 
     const teacherOnlyFiles = DEFAULT_MATERIALS.filter((m) => m.teacherOnly)
     const studentFiles = DEFAULT_MATERIALS.filter((m) => !m.teacherOnly)
-    expect(studentFiles).toHaveLength(235)
+    expect(studentFiles).toHaveLength(243)
     expect(teacherOnlyFiles).toHaveLength(183)
+
+    const danielaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-daniela', [
+      'mentoria-b1-b2',
+    ])
+    expect(danielaVisible).toHaveLength(9)
+    expect(danielaVisible.every((m) => m.studentId === 'student-daniela')).toBe(true)
+    expect(danielaVisible.some((m) => m.teacherOnly)).toBe(false)
+    expect(danielaVisible.some((m) => m.fileName === '01_Student_Book.pdf')).toBe(true)
+    expect(danielaVisible.some((m) => m.fileName === '03_Grammar_Reset.pdf')).toBe(true)
+    expect(danielaVisible.some((m) => m.fileName === '04_Vocabulary_Expressions.pdf')).toBe(true)
+    expect(danielaVisible.some((m) => m.fileName === '09_Progress_Assessment.pdf')).toBe(true)
+    expect(danielaVisible.some((m) => m.fileName === 'index.html')).toBe(true)
+    expect(danielaVisible.some((m) => m.fileName === 'professor.html')).toBe(false)
+    expect(
+      teacherOnlyFiles.some(
+        (m) => m.studentId === 'student-daniela' && m.fileName === 'professor.html',
+      ),
+    ).toBe(true)
 
     const amandaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-amanda', [
       'higher-gastronomy',

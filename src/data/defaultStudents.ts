@@ -136,15 +136,17 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
     name: 'Daniela',
     username: 'daniela',
     password: 'mentoria2026',
-    level: 'B1',
-    goal: 'Mentoria de evolução linguística (A1 → B2)',
-    nextClass: '8 semanas · 16 encontros + 16 videoaulas',
-    conditions: 'Mentoria · 8 semanas · 2 encontros ao vivo/semana + 16 videoaulas gravadas',
-    notes: 'Aula 01 nova criada para revisão; mentoria integral em desenvolvimento.',
+    level: 'A2',
+    goal: 'English Without Limits · Mentoria Individual (Ciclo 01 — 8 semanas / 16 aulas)',
+    nextClass: 'Ciclo 01 · 8 semanas · 16 aulas com PDFs e MP3',
+    conditions:
+      'Mentoria · Ciclo 01 (8 semanas · 16 aulas · 7 PDFs editáveis + 33 áudios MP3 + portal interativo)',
+    notes:
+      'Ciclo 01 completo (English Without Limits · Semanas 01 a 08 · Aulas 01 a 16) com Student’s Book, Grammar Reset, Vocabulary, Error Log, Professional English, Weekly Missions, Progress Assessment e 33 áudios MP3.',
     status: 'ativo',
     source: 'preset',
     assignedTrackIds: ['mentoria-b1-b2'],
-    updatedAt: '2026-12-11T00:00:00.000Z',
+    updatedAt: '2026-12-16T00:00:00.000Z',
   },
   {
     id: 'student-paulo',

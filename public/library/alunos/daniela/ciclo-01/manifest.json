@@ -1,0 +1,216 @@
+{
+  "course": "English Without Limits",
+  "cycle": 1,
+  "weeks": 8,
+  "level": "A2 foundation",
+  "student": "Daniela",
+  "lessons": [
+    {
+      "number": 1,
+      "week": 1,
+      "title": "Introducing Yourself Professionally",
+      "objective": "Introduce yourself in a professional setting",
+      "lesson_audio": "audio/01_lesson.mp3",
+      "listening_audio": "audio/01_listening.mp3",
+      "student_book_page": 3,
+      "grammar_page": 2,
+      "vocabulary_page": 2
+    },
+    {
+      "number": 2,
+      "week": 1,
+      "title": "Building Better Sentences",
+      "objective": "Build complete statements and questions",
+      "lesson_audio": "audio/02_lesson.mp3",
+      "listening_audio": "audio/02_listening.mp3",
+      "student_book_page": 5,
+      "grammar_page": 3,
+      "vocabulary_page": 3
+    },
+    {
+      "number": 3,
+      "week": 2,
+      "title": "Present Simple",
+      "objective": "Explain routines and responsibilities",
+      "lesson_audio": "audio/03_lesson.mp3",
+      "listening_audio": "audio/03_listening.mp3",
+      "student_book_page": 7,
+      "grammar_page": 4,
+      "vocabulary_page": 4
+    },
+    {
+      "number": 4,
+      "week": 2,
+      "title": "Present Continuous",
+      "objective": "Describe what is happening now and temporary work",
+      "lesson_audio": "audio/04_lesson.mp3",
+      "listening_audio": "audio/04_listening.mp3",
+      "student_book_page": 9,
+      "grammar_page": 5,
+      "vocabulary_page": 5
+    },
+    {
+      "number": 5,
+      "week": 3,
+      "title": "Talking About the Past",
+      "objective": "Narrate a completed experience",
+      "lesson_audio": "audio/05_lesson.mp3",
+      "listening_audio": "audio/05_listening.mp3",
+      "student_book_page": 11,
+      "grammar_page": 6,
+      "vocabulary_page": 6
+    },
+    {
+      "number": 6,
+      "week": 3,
+      "title": "Sharing Professional Experiences",
+      "objective": "Describe past achievements coherently",
+      "lesson_audio": "audio/06_lesson.mp3",
+      "listening_audio": "audio/06_listening.mp3",
+      "student_book_page": 13,
+      "grammar_page": 7,
+      "vocabulary_page": 7
+    },
+    {
+      "number": 7,
+      "week": 4,
+      "title": "Future Plans",
+      "objective": "Discuss intentions and decisions",
+      "lesson_audio": "audio/07_lesson.mp3",
+      "listening_audio": "audio/07_listening.mp3",
+      "student_book_page": 15,
+      "grammar_page": 8,
+      "vocabulary_page": 8
+    },
+    {
+      "number": 8,
+      "week": 4,
+      "title": "Career Goals",
+      "objective": "Explain goals and reasons",
+      "lesson_audio": "audio/08_lesson.mp3",
+      "listening_audio": "audio/08_listening.mp3",
+      "student_book_page": 17,
+      "grammar_page": 9,
+      "vocabulary_page": 9
+    },
+    {
+      "number": 9,
+      "week": 5,
+      "title": "False Friends",
+      "objective": "Avoid misleading words in professional English",
+      "lesson_audio": "audio/09_lesson.mp3",
+      "listening_audio": "audio/09_listening.mp3",
+      "student_book_page": 19,
+      "grammar_page": 10,
+      "vocabulary_page": 10
+    },
+    {
+      "number": 10,
+      "week": 5,
+      "title": "Thinking Beyond Translation",
+      "objective": "Paraphrase and repair communication",
+      "lesson_audio": "audio/10_lesson.mp3",
+      "listening_audio": "audio/10_listening.mp3",
+      "student_book_page": 21,
+      "grammar_page": 11,
+      "vocabulary_page": 11
+    },
+    {
+      "number": 11,
+      "week": 6,
+      "title": "Describing Projects",
+      "objective": "Describe a portfolio case study",
+      "lesson_audio": "audio/11_lesson.mp3",
+      "listening_audio": "audio/11_listening.mp3",
+      "student_book_page": 23,
+      "grammar_page": 12,
+      "vocabulary_page": 12
+    },
+    {
+      "number": 12,
+      "week": 6,
+      "title": "Explaining Creative Decisions",
+      "objective": "Justify choices and compare alternatives",
+      "lesson_audio": "audio/12_lesson.mp3",
+      "listening_audio": "audio/12_listening.mp3",
+      "student_book_page": 25,
+      "grammar_page": 13,
+      "vocabulary_page": 13
+    },
+    {
+      "number": 13,
+      "week": 7,
+      "title": "Understanding Research Opportunities",
+      "objective": "Read a fictional study invitation and identify requirements",
+      "lesson_audio": "audio/13_lesson.mp3",
+      "listening_audio": "audio/13_listening.mp3",
+      "student_book_page": 27,
+      "grammar_page": 14,
+      "vocabulary_page": 14
+    },
+    {
+      "number": 14,
+      "week": 7,
+      "title": "Giving Opinions and Feedback",
+      "objective": "Offer constructive feedback in discussion",
+      "lesson_audio": "audio/14_lesson.mp3",
+      "listening_audio": "audio/14_listening.mp3",
+      "student_book_page": 29,
+      "grammar_page": 15,
+      "vocabulary_page": 15
+    },
+    {
+      "number": 15,
+      "week": 8,
+      "title": "Professional Interview Simulation",
+      "objective": "Respond to common interview questions",
+      "lesson_audio": "audio/15_lesson.mp3",
+      "listening_audio": "audio/15_listening.mp3",
+      "student_book_page": 31,
+      "grammar_page": 16,
+      "vocabulary_page": 16
+    },
+    {
+      "number": 16,
+      "week": 8,
+      "title": "Progress and Next Steps",
+      "objective": "Integrate skills and reflect on progress",
+      "lesson_audio": "audio/16_lesson.mp3",
+      "listening_audio": "audio/16_listening.mp3",
+      "student_book_page": 33,
+      "grammar_page": 17,
+      "vocabulary_page": 17
+    }
+  ],
+  "resources": [
+    {
+      "title": "Student’s Book",
+      "path": "pdf/01_Student_Book.pdf"
+    },
+    {
+      "title": "Grammar Reset",
+      "path": "pdf/03_Grammar_Reset.pdf"
+    },
+    {
+      "title": "Vocabulary & Expressions",
+      "path": "pdf/04_Vocabulary_Expressions.pdf"
+    },
+    {
+      "title": "Personal Error Log",
+      "path": "pdf/05_Personal_Error_Log.pdf"
+    },
+    {
+      "title": "Professional English",
+      "path": "pdf/06_Professional_English.pdf"
+    },
+    {
+      "title": "Weekly Missions",
+      "path": "pdf/07_Weekly_Missions.pdf"
+    },
+    {
+      "title": "Progress Assessment",
+      "path": "pdf/09_Progress_Assessment.pdf"
+    }
+  ],
+  "assessment_audio": "audio/assessment_listening.mp3"
+}

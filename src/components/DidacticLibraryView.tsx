@@ -243,7 +243,14 @@ function DidacticLessonDetail({
   const [speakingSample, setSpeakingSample] = useState<string | null>(null)
   const [audioNotice, setAudioNotice] = useState<string | null>(null)
   const [listeningRate, setListeningRate] = useState(1)
-  const listeningAudioRef = useRef<HTMLAudioElement | null>(null)
+  const listeningAudioRefs = useRef<Record<string, HTMLAudioElement | null>>({})
+
+  const officialAudioTracks =
+    lesson.audioTracks && lesson.audioTracks.length > 0
+      ? lesson.audioTracks
+      : lesson.listeningAudio
+        ? [{ label: 'Listening Practice', ...lesson.listeningAudio }]
+        : []
 
   useEffect(() => {
     return () => {
@@ -357,8 +364,8 @@ function DidacticLessonDetail({
         </p>
       </header>
 
-      {/* 04 · Official Unit Listening Audio Player (MP3 Dialogue) */}
-      {lesson.listeningAudio && (
+      {/* 04 · Official Unit Audio Players (Lesson + Listening + Assessment MP3s) */}
+      {officialAudioTracks.length > 0 && (
         <section className="rounded-3xl border border-[var(--color-forest)]/30 bg-[var(--color-forest-soft)]/50 p-6 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -370,7 +377,9 @@ function DidacticLessonDetail({
                   04 · Reading &amp; Listening · Áudio Oficial da Unidade (MP3)
                 </p>
                 <h3 className="text-lg font-semibold text-[var(--color-ink)]">
-                  {lesson.listeningAudio.title}
+                  {officialAudioTracks.length === 1
+                    ? officialAudioTracks[0].title
+                    : `${officialAudioTracks.length} faixas MP3 oficiais desta aula`}
                 </h3>
               </div>
             </div>
@@ -382,8 +391,8 @@ function DidacticLessonDetail({
                   type="button"
                   onClick={() => {
                     setListeningRate(rate)
-                    if (listeningAudioRef.current) {
-                      listeningAudioRef.current.playbackRate = rate
+                    for (const el of Object.values(listeningAudioRefs.current)) {
+                      if (el) el.playbackRate = rate
                     }
                   }}
                   className={`rounded-full px-2.5 py-1 font-[var(--font-mono)] text-[11px] font-semibold transition-colors ${
@@ -395,28 +404,53 @@ function DidacticLessonDetail({
                   {rate}x
                 </button>
               ))}
-              <a
-                href={resolveMaterialAssetUrl(lesson.listeningAudio.assetPath)}
-                download={lesson.listeningAudio.fileName}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-chalk)] px-3 py-1 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Baixar MP3
-              </a>
             </div>
           </div>
 
-          <audio
-            ref={listeningAudioRef}
-            controls
-            preload="metadata"
-            aria-label={`Player de áudio ${lesson.listeningAudio.fileName}`}
-            src={resolveMaterialAssetUrl(lesson.listeningAudio.assetPath)}
-            className="mt-4 w-full"
-          />
-          <p className="mt-2 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
-            Arquivo original: {lesson.listeningAudio.fileName} · Ouça primeiro sem ler a transcrição
-            e responda no Student’s Book / Practice Workbook abaixo.
+          <div className="mt-4 space-y-4">
+            {officialAudioTracks.map((track) => (
+              <div
+                key={track.fileName}
+                className="rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-chalk)]/90 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="inline-flex items-center rounded-full bg-[var(--color-forest-soft)] px-2.5 py-0.5 font-[var(--font-mono)] text-[10px] font-semibold uppercase tracking-wide text-[var(--color-forest)]">
+                      {track.label}
+                    </span>
+                    <p className="mt-1 text-sm font-semibold text-[var(--color-ink)]">
+                      {track.title}
+                    </p>
+                  </div>
+                  <a
+                    href={resolveMaterialAssetUrl(track.assetPath)}
+                    download={track.fileName}
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline-strong)] bg-[var(--color-ivory)] px-3 py-1 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-ivory-deep)]"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Baixar MP3
+                  </a>
+                </div>
+                <audio
+                  ref={(el) => {
+                    listeningAudioRefs.current[track.fileName] = el
+                    if (el) el.playbackRate = listeningRate
+                  }}
+                  controls
+                  preload="metadata"
+                  aria-label={`Player de áudio ${track.fileName}`}
+                  src={resolveMaterialAssetUrl(track.assetPath)}
+                  className="mt-3 w-full"
+                />
+                <p className="mt-1.5 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
+                  Arquivo original: {track.fileName}
+                </p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]">
+            Ouça primeiro sem ler a transcrição e responda no Student’s Book / Practice Workbook
+            abaixo.
           </p>
         </section>
       )}
@@ -1084,10 +1118,13 @@ export function DidacticLibraryView({
 
                             {/* Category pills */}
                             <div className="mt-3 flex flex-wrap gap-1.5">
-                              {lesson.listeningAudio && (
+                              {(lesson.listeningAudio ||
+                                (lesson.audioTracks && lesson.audioTracks.length > 0)) && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest)] px-2 py-0.5 text-[10px] font-semibold text-white">
                                   <Headphones className="h-2.5 w-2.5" aria-hidden="true" />
-                                  Listening MP3
+                                  {lesson.audioTracks && lesson.audioTracks.length > 1
+                                    ? `${lesson.audioTracks.length} Áudios MP3`
+                                    : 'Listening MP3'}
                                 </span>
                               )}
                               {sFiles.map((file) => {
