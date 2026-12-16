@@ -55,9 +55,9 @@ export const IMPORTED_LIBRARY_META = {
   importedAt: '2026-12-16T00:00:00.000Z',
   totalLessons: 172,
   totalTracks: 12,
-  totalFiles: 426,
+  totalFiles: 429,
   totalStudentFiles: 243,
-  totalTeacherFiles: 183,
+  totalTeacherFiles: 186,
   sourceFiles: {
     studentsPart1: {
       id: '1VgVnnE3xDMLhAGX3S5ObjbmUFEUqKdF3',
@@ -123,6 +123,11 @@ export const IMPORTED_LIBRARY_META = {
       id: '1k3s51x80PBrK5jsPYdrx3kFFpDE3QLog',
       label: 'Daniela — English Without Limits (Ciclo 01 · 16 aulas · 8 semanas)',
       folder: 'daniela_ciclo_01',
+    },
+    danielaCycle1Teacher: {
+      id: '1pN44Gn2YqYwmMR4pg6j0BeFxaTu_3Gti',
+      label: 'Daniela — English Without Limits Ciclo 01 (Material Exclusivo do Professor)',
+      folder: 'daniela_ciclo_01_professor',
     },
   },
 } as const
@@ -296,7 +301,7 @@ export const IMPORTED_STUDENT_SUMMARIES: ImportedStudentTrackSummary[] = [
     studentId: 'student-gastronomia-avancada',
     trackId: 'food-flavors-advanced',
     codePrefix: 'FFA',
-    displayName: 'Aluna Avançada',
+    displayName: 'Dani Newton',
     referenceLevel: 'B2',
     developedCount: 4,
     reviewPendingCount: 0,
@@ -356,7 +361,12 @@ export const IMPORTED_STUDENT_SUMMARIES: ImportedStudentTrackSummary[] = [
       'libstu-daniela-ciclo01-progress-assessment-pdf',
       'libstu-daniela-aula-01-aluno-html',
     ],
-    teacherSupportMaterialIds: ['libprof-daniela-aula-01-professor-html'],
+    teacherSupportMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+      'libprof-daniela-ciclo01-assessment-key-pdf',
+      'libprof-daniela-aula-01-professor-html',
+    ],
   },
   {
     studentSlug: 'maria',
@@ -3397,7 +3407,7 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
     code: 'FFA-01',
     studentSlug: 'gastronomia-avancada',
     studentId: 'student-gastronomia-avancada',
-    studentName: 'Aluna Avançada',
+    studentName: 'Dani Newton',
     trackId: 'food-flavors-advanced',
     lessonNumber: 1,
     paddedNumber: '01',
@@ -3419,7 +3429,7 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
     code: 'FFA-02',
     studentSlug: 'gastronomia-avancada',
     studentId: 'student-gastronomia-avancada',
-    studentName: 'Aluna Avançada',
+    studentName: 'Dani Newton',
     trackId: 'food-flavors-advanced',
     lessonNumber: 2,
     paddedNumber: '02',
@@ -3441,7 +3451,7 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
     code: 'FFA-03',
     studentSlug: 'gastronomia-avancada',
     studentId: 'student-gastronomia-avancada',
-    studentName: 'Aluna Avançada',
+    studentName: 'Dani Newton',
     trackId: 'food-flavors-advanced',
     lessonNumber: 3,
     paddedNumber: '03',
@@ -3463,7 +3473,7 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
     code: 'FFA-04',
     studentSlug: 'gastronomia-avancada',
     studentId: 'student-gastronomia-avancada',
-    studentName: 'Aluna Avançada',
+    studentName: 'Dani Newton',
     trackId: 'food-flavors-advanced',
     lessonNumber: 4,
     paddedNumber: '04',
@@ -3544,7 +3554,11 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: ['libprof-daniela-aula-01-professor-html'],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+      'libprof-daniela-aula-01-professor-html',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3586,7 +3600,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3628,7 +3645,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3670,7 +3690,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3712,7 +3735,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3754,7 +3780,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3796,7 +3825,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3838,7 +3870,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3880,7 +3915,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3922,7 +3960,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -3964,7 +4005,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -4006,7 +4050,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -4048,7 +4095,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -4090,7 +4140,10 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-weekly-missions-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -4133,7 +4186,11 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-progress-assessment-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+      'libprof-daniela-ciclo01-assessment-key-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -4176,7 +4233,11 @@ export const IMPORTED_LIBRARY_LESSONS: ImportedLibraryLesson[] = [
       'libstu-daniela-ciclo01-progress-assessment-pdf',
       'libstu-daniela-ciclo01-index-html',
     ],
-    teacherMaterialIds: [],
+    teacherMaterialIds: [
+      'libprof-daniela-ciclo01-teacher-book-pdf',
+      'libprof-daniela-ciclo01-audio-transcripts-pdf',
+      'libprof-daniela-ciclo01-assessment-key-pdf',
+    ],
     audioTracks: [
       {
         label: 'Audio Lesson',
@@ -13192,6 +13253,66 @@ export const IMPORTED_MATERIALS: LessonMaterial[] = [
     lessonCode: 'MEN-01–16',
     unit: 'Ciclo 01 — English Without Limits',
     teacherOnly: false,
+    sourceStatus: 'desenvolvida',
+    createdAt: '2026-12-16T00:00:00.000Z',
+  },
+  {
+    id: 'libprof-daniela-ciclo01-teacher-book-pdf',
+    title: 'Daniela · Ciclo 01 — Teacher’s Book (Exclusivo Professor · 18 págs.)',
+    description:
+      'Uso exclusivo do professor (Professor Kicko) · Planos de aula, gabaritos, notas de mentoria e referências de listening para todas as 16 aulas (Semanas 01 a 08).',
+    kind: 'pdf',
+    category: 'guia-professor',
+    storageType: 'bundled-asset',
+    assetPath: 'library/professor/daniela/ciclo-01/02_Teacher_Book.pdf',
+    fileName: '02_Teacher_Book.pdf',
+    fileSizeBytes: 73424,
+    mimeType: 'application/pdf',
+    studentId: 'student-daniela',
+    trackId: 'mentoria-b1-b2',
+    lessonCode: 'MEN-01–16-PROF',
+    unit: 'Ciclo 01 — English Without Limits',
+    teacherOnly: true,
+    sourceStatus: 'desenvolvida',
+    createdAt: '2026-12-16T00:00:00.000Z',
+  },
+  {
+    id: 'libprof-daniela-ciclo01-audio-transcripts-pdf',
+    title: 'Daniela · Ciclo 01 — Audio Transcripts (Exclusivo Professor · 17 págs.)',
+    description:
+      'Uso exclusivo do professor (Professor Kicko) · Transcrições completas de todas as narrações e diálogos de listening das 16 aulas e avaliação.',
+    kind: 'pdf',
+    category: 'guia-professor',
+    storageType: 'bundled-asset',
+    assetPath: 'library/professor/daniela/ciclo-01/08_Audio_Transcripts.pdf',
+    fileName: '08_Audio_Transcripts.pdf',
+    fileSizeBytes: 79860,
+    mimeType: 'application/pdf',
+    studentId: 'student-daniela',
+    trackId: 'mentoria-b1-b2',
+    lessonCode: 'MEN-01–16-TRANSCRIPTS',
+    unit: 'Ciclo 01 — English Without Limits',
+    teacherOnly: true,
+    sourceStatus: 'desenvolvida',
+    createdAt: '2026-12-16T00:00:00.000Z',
+  },
+  {
+    id: 'libprof-daniela-ciclo01-assessment-key-pdf',
+    title: 'Daniela · Ciclo 01 — Assessment Key (Exclusivo Professor · 3 págs.)',
+    description:
+      'Uso exclusivo do professor (Professor Kicko) · Gabarito completo, rubricas de pontuação e critérios de avanço para o Ciclo 02.',
+    kind: 'pdf',
+    category: 'gabarito',
+    storageType: 'bundled-asset',
+    assetPath: 'library/professor/daniela/ciclo-01/10_Assessment_Key.pdf',
+    fileName: '10_Assessment_Key.pdf',
+    fileSizeBytes: 43612,
+    mimeType: 'application/pdf',
+    studentId: 'student-daniela',
+    trackId: 'mentoria-b1-b2',
+    lessonCode: 'MEN-16-KEY',
+    unit: 'Week 08 — Semana 08',
+    teacherOnly: true,
     sourceStatus: 'desenvolvida',
     createdAt: '2026-12-16T00:00:00.000Z',
   },

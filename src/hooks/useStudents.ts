@@ -87,7 +87,17 @@ function loadStudents(): StudentRecord[] {
     if (raw) {
       const parsed = JSON.parse(raw) as unknown
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const hydrated = parsed.map((item) => hydrateStudent(item as Partial<StudentRecord>))
+        const hydrated = parsed.map((item) => {
+          const student = hydrateStudent(item as Partial<StudentRecord>)
+          if (student.id === 'student-gastronomia-avancada') {
+            return {
+              ...student,
+              name: student.name === 'Aluna Avançada' ? 'Dani Newton' : student.name,
+              username: student.username === 'gastronomia' ? 'daninewton' : student.username,
+            }
+          }
+          return student
+        })
         const existingIds = new Set(hydrated.map((s) => s.id))
         const newlyAddedPresets = DEFAULT_STUDENTS.filter((preset) => !existingIds.has(preset.id))
         baseList = [...hydrated, ...newlyAddedPresets]

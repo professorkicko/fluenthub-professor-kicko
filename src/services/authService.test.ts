@@ -36,10 +36,16 @@ describe('authService', () => {
     expect(maria?.displayName).toBe('Maria')
     expect(maria?.assignedTrackIds).toEqual(['english-mining-engineering'])
 
-    const advanced = authenticateStudent('gastronomia', 'avancado2026', DEFAULT_STUDENTS)
-    expect(advanced).not.toBeNull()
-    expect(advanced?.role).toBe('student')
-    expect(advanced?.assignedTrackIds).toEqual(['food-flavors-advanced'])
+    const daniNewton = authenticateStudent('daninewton', 'avancado2026', DEFAULT_STUDENTS)
+    expect(daniNewton).not.toBeNull()
+    expect(daniNewton?.role).toBe('student')
+    expect(daniNewton?.displayName).toBe('Dani Newton')
+    expect(daniNewton?.assignedTrackIds).toEqual(['food-flavors-advanced'])
+
+    // Backwards-compatible legacy login alias still works for Dani Newton
+    const advancedLegacy = authenticateStudent('gastronomia', 'avancado2026', DEFAULT_STUDENTS)
+    expect(advancedLegacy?.studentId).toBe('student-gastronomia-avancada')
+    expect(advancedLegacy?.displayName).toBe('Dani Newton')
 
     // Tolerates mobile auto-capitalization, @ prefix, accents, WhatsApp zero-width chars, and nickname aliases
     expect(

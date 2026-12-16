@@ -86,6 +86,12 @@ export function getStudentUsernameAliases(student: StudentRecord): string[] {
     }
   }
 
+  if (student.id === 'student-gastronomia-avancada') {
+    aliases.add('gastronomia')
+    aliases.add('dani')
+    aliases.add('daninewton')
+  }
+
   return Array.from(aliases)
 }
 

@@ -912,8 +912,11 @@ describe('FluentHub — Professor Kicko', () => {
       expect.stringContaining('assessment_listening.mp3'),
     )
     expect(screen.getAllByText(/Ciclo 01 — Progress Assessment/i).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Teacher’s Book/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Audio Transcripts/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Assessment Key/i)).not.toBeInTheDocument()
 
-    // 2) Log out -> log in as Professor Kicko -> teacher CAN access Daniela's private teacher guide
+    // 2) Log out -> log in as Professor Kicko -> teacher CAN access all Daniela private teacher PDFs
     await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
     await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
     await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
@@ -923,6 +926,9 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
     await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(172\)/i }))
     await user.click(screen.getByRole('button', { name: /^Daniela/i }))
+    expect(screen.getByText(/Ciclo 01 — Teacher’s Book/i)).toBeInTheDocument()
+    expect(screen.getByText(/Ciclo 01 — Audio Transcripts/i)).toBeInTheDocument()
+    expect(screen.getByText(/Ciclo 01 — Assessment Key/i)).toBeInTheDocument()
     expect(screen.getByText(/Guia do Professor \(HTML\)/i)).toBeInTheDocument()
   })
 })

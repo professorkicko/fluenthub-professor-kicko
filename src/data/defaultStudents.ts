@@ -165,8 +165,8 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
   },
   {
     id: 'student-gastronomia-avancada',
-    name: 'Aluna Avançada',
-    username: 'gastronomia',
+    name: 'Dani Newton',
+    username: 'daninewton',
     password: 'avancado2026',
     level: 'B2',
     goal: 'Conversação avançada e gastronomia · Food & Flavors Lab',
@@ -176,7 +176,7 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
     status: 'ativo',
     source: 'preset',
     assignedTrackIds: ['food-flavors-advanced'],
-    updatedAt: '2026-12-11T00:00:00.000Z',
+    updatedAt: '2026-12-16T00:00:00.000Z',
   },
   {
     id: 'student-maria',
