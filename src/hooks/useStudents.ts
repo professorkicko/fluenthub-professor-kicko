@@ -97,10 +97,17 @@ function loadStudents(): StudentRecord[] {
             }
           }
           if (student.id === 'student-paulo') {
+            const presetPaulo = DEFAULT_STUDENTS.find((p) => p.id === 'student-paulo')
+            const isLegacyTrial = student.name === 'Paulo' || student.status === 'trial'
             return {
               ...student,
               name: student.name === 'Paulo' ? 'Paulo Daniel Brito' : student.name,
               status: student.status === 'trial' ? 'ativo' : student.status,
+              goal: isLegacyTrial && presetPaulo ? presetPaulo.goal : student.goal,
+              nextClass: isLegacyTrial && presetPaulo ? presetPaulo.nextClass : student.nextClass,
+              conditions:
+                isLegacyTrial && presetPaulo ? presetPaulo.conditions : student.conditions,
+              notes: isLegacyTrial && presetPaulo ? presetPaulo.notes : student.notes,
             }
           }
           return student
