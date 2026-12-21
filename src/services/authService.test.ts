@@ -57,6 +57,12 @@ describe('authService', () => {
     expect(authenticateStudent('chocolate', 'Usawork2026', DEFAULT_STUDENTS)?.studentId).toBe(
       'student-dair',
     )
+    expect(authenticateStudent('paulodaniel', 'pesquisa2026', DEFAULT_STUDENTS)?.studentId).toBe(
+      'student-paulo',
+    )
+    expect(authenticateStudent('Paulo Daniel', 'PESQUISA2026', DEFAULT_STUDENTS)?.displayName).toBe(
+      'Paulo Daniel Brito',
+    )
 
     // Reject wrong password or wrong username
     expect(authenticateStudent('amanda', 'wrongpass', DEFAULT_STUDENTS)).toBeNull()

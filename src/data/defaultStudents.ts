@@ -150,18 +150,20 @@ export const DEFAULT_STUDENTS: StudentRecord[] = [
   },
   {
     id: 'student-paulo',
-    name: 'Paulo',
+    name: 'Paulo Daniel Brito',
     username: 'paulo',
     password: 'pesquisa2026',
     level: 'A1',
-    goal: 'Inglês geral, engenharia e ambiente acadêmico',
-    nextClass: 'Diagnóstico inicial · Aula 01',
-    conditions: 'Aula experimental / diagnóstico inicial para definição de plano',
-    notes: 'Aula 01 nova criada para revisão (Introducing My Work and Research).',
-    status: 'trial',
+    goal: 'Practical English for Life & Engineering · Volumes 1 e 2 (Aulas 01 a 16)',
+    nextClass: 'Volumes 1 e 2 · 16 aulas (A1 → A1+)',
+    conditions:
+      'Particular · 60 min · 4h de estudo independente/semana · Volumes 1 e 2 (Aulas 01 a 16)',
+    notes:
+      'Engenheiro mecânico (mineração / doutorado) · 16 aulas completas (Volumes 1 e 2) com Livros do Aluno, 16 áudios MP3 de listening e Livros do Professor privados.',
+    status: 'ativo',
     source: 'preset',
     assignedTrackIds: ['engenharia-pesquisa'],
-    updatedAt: '2026-12-11T00:00:00.000Z',
+    updatedAt: '2026-12-21T00:00:00.000Z',
   },
   {
     id: 'student-gastronomia-avancada',

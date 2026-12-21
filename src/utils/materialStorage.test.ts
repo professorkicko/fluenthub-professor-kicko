@@ -85,14 +85,14 @@ describe('materialStorage & useMaterials helpers', () => {
     expect(andrezaMaterials.map((m) => m.id)).toEqual(['m3'])
   })
 
-  it('includes all 429 imported Google Drive materials across 12 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
+  it('includes all 433 imported Google Drive materials across 12 tracks and strictly hides Teacher Guides & answer keys from students', async () => {
     const { DEFAULT_MATERIALS } = await import('../data/defaultMaterials')
-    expect(DEFAULT_MATERIALS).toHaveLength(429)
+    expect(DEFAULT_MATERIALS).toHaveLength(433)
 
     const teacherOnlyFiles = DEFAULT_MATERIALS.filter((m) => m.teacherOnly)
     const studentFiles = DEFAULT_MATERIALS.filter((m) => !m.teacherOnly)
-    expect(studentFiles).toHaveLength(243)
-    expect(teacherOnlyFiles).toHaveLength(186)
+    expect(studentFiles).toHaveLength(245)
+    expect(teacherOnlyFiles).toHaveLength(188)
 
     const danielaVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-daniela', [
       'mentoria-b1-b2',
@@ -222,8 +222,29 @@ describe('materialStorage & useMaterials helpers', () => {
     const pauloVisible = filterMaterialsForStudent(DEFAULT_MATERIALS, 'student-paulo', [
       'engenharia-pesquisa',
     ])
-    expect(pauloVisible).toHaveLength(1)
-    expect(pauloVisible[0].kind).toBe('html')
+    expect(pauloVisible).toHaveLength(3)
+    expect(pauloVisible.every((m) => m.studentId === 'student-paulo')).toBe(true)
+    expect(pauloVisible.some((m) => m.teacherOnly)).toBe(false)
+    expect(pauloVisible.some((m) => m.fileName === 'Paulo_Volume_1_Livro_do_Aluno.pdf')).toBe(true)
+    expect(pauloVisible.some((m) => m.fileName === 'Paulo_Volume_2_Livro_do_Aluno.pdf')).toBe(true)
+    expect(pauloVisible.some((m) => m.fileName === 'Paulo_Volume_1_Livro_do_Professor.pdf')).toBe(
+      false,
+    )
+    expect(pauloVisible.some((m) => m.fileName === 'Paulo_Volume_2_Livro_do_Professor.pdf')).toBe(
+      false,
+    )
+    expect(
+      teacherOnlyFiles.some(
+        (m) =>
+          m.studentId === 'student-paulo' && m.fileName === 'Paulo_Volume_1_Livro_do_Professor.pdf',
+      ),
+    ).toBe(true)
+    expect(
+      teacherOnlyFiles.some(
+        (m) =>
+          m.studentId === 'student-paulo' && m.fileName === 'Paulo_Volume_2_Livro_do_Professor.pdf',
+      ),
+    ).toBe(true)
 
     const msgAmanda = buildMaterialShareMessage(amandaVisible[0], 'Amanda')
     expect(msgAmanda).toContain('Hello! I am Amanda.')

@@ -92,6 +92,12 @@ export function getStudentUsernameAliases(student: StudentRecord): string[] {
     aliases.add('daninewton')
   }
 
+  if (student.id === 'student-paulo') {
+    aliases.add('paulo')
+    aliases.add('paulodaniel')
+    aliases.add('paulodanielbrito')
+  }
+
   return Array.from(aliases)
 }
 
