@@ -221,11 +221,11 @@ export const CATALOG_TRACKS: CatalogTrack[] = [
     id: 'engenharia-pesquisa',
     codePrefix: 'ENG',
     lineId: 'professional',
-    title: 'Inglês para Engenharia & Pesquisa',
-    levelRange: 'A1',
+    title: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    levelRange: 'A1 → A1+',
     description:
-      'Diagnóstico pedagógico inicial focado em apresentação de pesquisa acadêmica e necessidades de engenharia.',
-    lessonCount: 1,
+      '16 aulas completas (Volumes 1 e 2 · Conversation, Work & Travel) sob medida para engenharia mecânica, mineração, doutorado, música e viagens internacionais.',
+    lessonCount: 16,
   },
   {
     id: 'english-mining-engineering',
@@ -7385,17 +7385,312 @@ export const CATALOG_LESSONS: CatalogLesson[] = [
     code: 'ENG-01',
     lineId: 'professional',
     trackId: 'engenharia-pesquisa',
-    trackTitle: 'Inglês para Engenharia & Pesquisa',
-    moduleTitle: 'Diagnóstico e Nivelamento Técnico',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 1 — Practical Communication (Aulas 01 a 08 · A1)',
     number: '01',
-    title: 'Diagnóstico Inicial',
+    title: 'Who am I?',
     level: 'A1',
-    objective: 'Avaliar a base e as necessidades profissionais.',
+    objective: 'Apresentar-se, dizer idade, cidade, profissão e pedir informações básicas.',
+    contentAndExamples: 'Verb to be — "Hi! I\'m Paulo. I\'m a mechanical engineer from Brazil."',
+    englishSamples: ["Hi! I'm Paulo. I'm a mechanical engineer from Brazil."],
+    professorTip:
+      'Use contrações naturais (I’m, you’re, he’s) e lembre-se de usar to be para idade.',
+    reviewTask: 'Apresente nome, cidade, idade e área de atuação em voz alta (Vol. 1, p. 03–08).',
+  },
+  {
+    id: 'eng-02',
+    code: 'ENG-02',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 1 — Practical Communication (Aulas 01 a 08 · A1)',
+    number: '02',
+    title: 'My daily life',
+    level: 'A1',
+    objective: 'Descrever a rotina semanal e dizer quando realiza atividades.',
     contentAndExamples:
-      "I'm an engineer. I'm a PhD student. My research is about… — Sou engenheiro. Sou doutorando. Minha pesquisa é sobre…",
-    englishSamples: ["I'm an engineer. I'm a PhD student. My research is about…"],
-    professorTip: 'Avalie compreensão e produção antes de definir a progressão.',
-    reviewTask: 'Can you tell me about your research?',
+      'Simple Present (I / you / he / she) — "In the morning, I work. In the evening, I study and go to the gym."',
+    englishSamples: ['In the morning, I work. In the evening, I study and go to the gym.'],
+    professorTip:
+      'Pratique períodos do dia (in the morning, in the afternoon, in the evening) com horários.',
+    reviewTask:
+      'Descreva sua rotina em três períodos do dia e nos fins de semana (Vol. 1, p. 09–14).',
+  },
+  {
+    id: 'eng-03',
+    code: 'ENG-03',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 1 — Practical Communication (Aulas 01 a 08 · A1)',
+    number: '03',
+    title: 'My job as an engineer',
+    level: 'A1',
+    objective: 'Fazer e responder perguntas simples sobre trabalho, estudos e projetos.',
+    contentAndExamples:
+      'Do / does; don\'t / doesn\'t — "I work in mining and review equipment. Do you work on a project team?"',
+    englishSamples: ['I work in mining and review equipment. Do you work on a project team?'],
+    professorTip:
+      'Use do/does para perguntar e negar hábitos de trabalho; o verbo principal volta à base.',
+    reviewTask:
+      'Faça quatro perguntas e respostas sobre sua atuação em engenharia e pesquisa (Vol. 1, p. 15–20).',
+  },
+  {
+    id: 'eng-04',
+    code: 'ENG-04',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 1 — Practical Communication (Aulas 01 a 08 · A1)',
+    number: '04',
+    title: 'Music and my hobbies',
+    level: 'A1',
+    objective: 'Falar sobre gostos, instrumentos, história e filmes; perguntar sobre preferências.',
+    contentAndExamples:
+      'Like / love / enjoy + noun or -ing — "I love listening to rock music and I enjoy reading history books."',
+    englishSamples: ['I love listening to rock music and I enjoy reading history books.'],
+    professorTip:
+      'Depois de enjoy, use sempre verbo com -ing (enjoy reading, enjoy playing guitar).',
+    reviewTask:
+      'Fale de três hobbies e devolva a pergunta com "What about you?" (Vol. 1, p. 21–26).',
+  },
+  {
+    id: 'eng-05',
+    code: 'ENG-05',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 1 — Practical Communication (Aulas 01 a 08 · A1)',
+    number: '05',
+    title: 'At the workshop',
+    level: 'A1',
+    objective: 'Identificar ferramentas, dizer o que existe em um local e onde os objetos estão.',
+    contentAndExamples:
+      'There is / there are + prepositions — "There is a hammer on the workbench and there are three bolts in the toolbox."',
+    englishSamples: [
+      'There is a hammer on the workbench and there are three bolts in the toolbox.',
+    ],
+    professorTip: 'Para dizer que algo existe em um lugar, use there is/there are em vez de have.',
+    reviewTask:
+      'Descreva cinco ferramentas e suas posições na bancada de trabalho (Vol. 1, p. 27–32).',
+  },
+  {
+    id: 'eng-06',
+    code: 'ENG-06',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 1 — Practical Communication (Aulas 01 a 08 · A1)',
+    number: '06',
+    title: "Let's talk at the pub",
+    level: 'A1',
+    objective:
+      'Iniciar e manter uma conversa informal, pedir algo e usar expressões para ganhar tempo.',
+    contentAndExamples:
+      'Wh-questions and polite chunks — "I\'d like a coffee and a glass of water, please. Really? What about you?"',
+    englishSamples: ["I'd like a coffee and a glass of water, please. Really? What about you?"],
+    professorTip: 'Use "Let me think" e "Really?" para manter a conversa fluindo com naturalidade.',
+    reviewTask:
+      'Simule um pedido educado e uma conversa informal em um café ou pub (Vol. 1, p. 33–38).',
+  },
+  {
+    id: 'eng-07',
+    code: 'ENG-07',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 1 — Practical Communication (Aulas 01 a 08 · A1)',
+    number: '07',
+    title: 'My next international trip',
+    level: 'A1',
+    objective: 'Dizer destinos desejados, necessidades de viagem e pedir informações no aeroporto.',
+    contentAndExamples:
+      'Want to / need to / would like to — "I\'d like to visit Germany. Excuse me, where is gate seven?"',
+    englishSamples: ["I'd like to visit Germany. Excuse me, where is gate seven?"],
+    professorTip: 'Memorize "Can you repeat that, please?" para ganhar segurança em aeroportos.',
+    reviewTask:
+      'Simule o embarque no aeroporto perguntando portão e horário do voo (Vol. 1, p. 39–44).',
+  },
+  {
+    id: 'eng-08',
+    code: 'ENG-08',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 1 — Practical Communication (Aulas 01 a 08 · A1)',
+    number: '08',
+    title: 'Real life challenge',
+    level: 'A1',
+    objective:
+      'Integrar apresentações, rotina, trabalho, lazer, pedidos e viagens; medir evolução.',
+    contentAndExamples:
+      'Integrated review — "I\'m an engineer, I enjoy playing guitar, and I\'d like to visit Japan next year."',
+    englishSamples: [
+      "I'm an engineer, I enjoy playing guitar, and I'd like to visit Japan next year.",
+    ],
+    professorTip:
+      'Conecte apresentação pessoal, rotina, trabalho e planos em uma fala contínua sem tradução.',
+    reviewTask: 'Conclua o desafio oral integrando todos os temas do Volume 1 (Vol. 1, p. 45–50).',
+  },
+  {
+    id: 'eng-09',
+    code: 'ENG-09',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 2 — Practical Communication (Aulas 09 a 16 · A1+)',
+    number: '09',
+    title: "What's happening now?",
+    level: 'A1',
+    objective: 'Descrever ações em andamento e comparar com hábitos no trabalho e em casa.',
+    contentAndExamples:
+      'Present Continuous — "Right now, I\'m reading a report at my desk, and Mark is checking a machine at the site."',
+    englishSamples: [
+      "Right now, I'm reading a report at my desk, and Mark is checking a machine at the site.",
+    ],
+    professorTip:
+      'Use Simple Present para rotina e Present Continuous (am/is/are + -ing) para o momento atual.',
+    reviewTask:
+      'Compare duas rotinas diárias com o que você está fazendo agora (Vol. 2, p. 03–08).',
+  },
+  {
+    id: 'eng-10',
+    code: 'ENG-10',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 2 — Practical Communication (Aulas 09 a 16 · A1+)',
+    number: '10',
+    title: 'What can you do?',
+    level: 'A1',
+    objective: 'Falar sobre habilidades, limitações e pedir ajuda em situações reais.',
+    contentAndExamples:
+      'Can / can\'t — "I can read technical data, but I can\'t use this software yet. Can you help me?"',
+    englishSamples: [
+      "I can read technical data, but I can't use this software yet. Can you help me?",
+    ],
+    professorTip:
+      'Nunca use "to" depois de can/can’t; acrescente "yet" ao final para indicar aprendizado em andamento.',
+    reviewTask:
+      'Liste três habilidades técnicas/musicais e duas que ainda está desenvolvendo (Vol. 2, p. 09–14).',
+  },
+  {
+    id: 'eng-11',
+    code: 'ENG-11',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 2 — Practical Communication (Aulas 09 a 16 · A1+)',
+    number: '11',
+    title: "Let's schedule a meeting",
+    level: 'A1',
+    objective: 'Combinar horários, informar disponibilidade e confirmar compromissos.',
+    contentAndExamples:
+      'Time, dates & prepositions — "I am free on Thursday at nine thirty. That works for me."',
+    englishSamples: ['I am free on Thursday at nine thirty. That works for me.'],
+    professorTip:
+      'Use ON para dias e datas (on Thursday, on May 14) e AT para horários exatos (at 9:30).',
+    reviewTask:
+      'Combine e confirme uma reunião online em inglês propondo dois horários (Vol. 2, p. 15–20).',
+  },
+  {
+    id: 'eng-12',
+    code: 'ENG-12',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 2 — Practical Communication (Aulas 09 a 16 · A1+)',
+    number: '12',
+    title: 'Finding your way',
+    level: 'A1',
+    objective: 'Pedir e compreender direções em cidades, aeroportos e ambientes profissionais.',
+    contentAndExamples:
+      'Imperatives & directions — "Go straight to the corner and turn right. The hotel is across from the bank."',
+    englishSamples: [
+      'Go straight to the corner and turn right. The hotel is across from the bank.',
+    ],
+    professorTip: 'Direções usam verbos no imperativo direto (Go straight, Turn left) sem sujeito.',
+    reviewTask:
+      'Explique o trajeto de um ponto de referência até o hotel ou estação (Vol. 2, p. 21–26).',
+  },
+  {
+    id: 'eng-13',
+    code: 'ENG-13',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 2 — Practical Communication (Aulas 09 a 16 · A1+)',
+    number: '13',
+    title: 'Checking in at a hotel',
+    level: 'A1',
+    objective: 'Solicitar serviços, falar sobre quantidades e perguntar o que há no hotel.',
+    contentAndExamples:
+      'Some / any & quantities — "I have a reservation for two nights. Do you have any extra towels?"',
+    englishSamples: ['I have a reservation for two nights. Do you have any extra towels?'],
+    professorTip:
+      'Use some em afirmativas/ofertas e any em perguntas e negativas sobre disponibilidade.',
+    reviewTask:
+      'Simule o check-in completo no hotel pedindo toalhas, Wi-Fi e horário do café (Vol. 2, p. 27–32).',
+  },
+  {
+    id: 'eng-14',
+    code: 'ENG-14',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 2 — Practical Communication (Aulas 09 a 16 · A1+)',
+    number: '14',
+    title: 'Where were you yesterday?',
+    level: 'A1',
+    objective: 'Descrever locais e situações passadas usando o passado do verbo to be.',
+    contentAndExamples:
+      'Was / were — "Yesterday afternoon I was at the site, and last night we were at a music show."',
+    englishSamples: [
+      'Yesterday afternoon I was at the site, and last night we were at a music show.',
+    ],
+    professorTip: 'Use was com I/he/she/it e were com you/we/they; inverta para fazer perguntas.',
+    reviewTask:
+      'Crie uma linha do tempo de ontem citando quatro locais e estados com was/were (Vol. 2, p. 33–38).',
+  },
+  {
+    id: 'eng-15',
+    code: 'ENG-15',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 2 — Practical Communication (Aulas 09 a 16 · A1+)',
+    number: '15',
+    title: 'What happened at work?',
+    level: 'A1',
+    objective: 'Relatar ações concluídas no passado usando verbos regulares e perguntas com did.',
+    contentAndExamples:
+      'Simple Past (regular verbs) — "Yesterday I checked two reports, called the team, and prepared a meeting."',
+    englishSamples: ['Yesterday I checked two reports, called the team, and prepared a meeting.'],
+    professorTip:
+      'Depois de did ou didn’t, o verbo volta à forma base (Did you finish? / I didn’t finish).',
+    reviewTask:
+      'Escreva e grave uma atualização de trabalho com seis ações regulares no passado (Vol. 2, p. 39–44).',
+  },
+  {
+    id: 'eng-16',
+    code: 'ENG-16',
+    lineId: 'professional',
+    trackId: 'engenharia-pesquisa',
+    trackTitle: 'Practical English for Life & Engineering · Paulo (Volumes 1 e 2)',
+    moduleTitle: 'Volume 2 — Practical Communication (Aulas 09 a 16 · A1+)',
+    number: '16',
+    title: 'Tell me about your weekend',
+    level: 'A1',
+    objective: 'Contar experiências breves usando passado regular e irregular; revisar o Volume 2.',
+    contentAndExamples:
+      'Simple Past (common irregulars) — "Last Saturday I went to a music show, met two friends, and took three photos."',
+    englishSamples: [
+      'Last Saturday I went to a music show, met two friends, and took three photos.',
+    ],
+    professorTip:
+      'Pratique os irregulares em histórias reais (go→went, see→saw, meet→met, take→took).',
+    reviewTask:
+      'Relate um fim de semana memorável usando first, then e verbos irregulares (Vol. 2, p. 45–50).',
   },
   {
     id: 'pra-01',

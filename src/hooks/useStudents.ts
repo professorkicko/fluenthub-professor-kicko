@@ -96,6 +96,13 @@ function loadStudents(): StudentRecord[] {
               username: student.username === 'gastronomia' ? 'daninewton' : student.username,
             }
           }
+          if (student.id === 'student-paulo') {
+            return {
+              ...student,
+              name: student.name === 'Paulo' ? 'Paulo Daniel Brito' : student.name,
+              status: student.status === 'trial' ? 'ativo' : student.status,
+            }
+          }
           return student
         })
         const existingIds = new Set(hydrated.map((s) => s.id))

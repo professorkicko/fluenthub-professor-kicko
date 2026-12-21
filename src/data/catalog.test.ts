@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { CATALOG_LESSONS, CATALOG_TRACKS, TEACHING_LINES } from './catalog'
 
 describe('Professor Kicko Planned Catalog', () => {
-  it('contains all 475 planned lessons across 18 tracks and 6 teaching lines', () => {
+  it('contains all 490 planned lessons across 18 tracks and 6 teaching lines', () => {
     expect(TEACHING_LINES).toHaveLength(6)
     expect(CATALOG_TRACKS).toHaveLength(18)
-    expect(CATALOG_LESSONS).toHaveLength(475)
+    expect(CATALOG_LESSONS).toHaveLength(490)
   })
 
   it('has unique lesson codes and valid track references', () => {
@@ -28,6 +28,7 @@ describe('Professor Kicko Planned Catalog', () => {
     const dairCount = CATALOG_LESSONS.filter((l) => l.trackId === 'vida-trabalho-eua').length
     const daniloCount = CATALOG_LESSONS.filter((l) => l.trackId === 'roadie-english').length
     const danielaCount = CATALOG_LESSONS.filter((l) => l.trackId === 'mentoria-b1-b2').length
+    const pauloCount = CATALOG_LESSONS.filter((l) => l.trackId === 'engenharia-pesquisa').length
     const mariaCount = CATALOG_LESSONS.filter(
       (l) => l.trackId === 'english-mining-engineering',
     ).length
@@ -44,6 +45,7 @@ describe('Professor Kicko Planned Catalog', () => {
     expect(dairCount).toBe(32)
     expect(daniloCount).toBe(8)
     expect(danielaCount).toBe(16)
+    expect(pauloCount).toBe(16)
     expect(mariaCount).toBe(12)
     expect(gastroCount).toBe(84)
     expect(pharmacyCount).toBe(80)

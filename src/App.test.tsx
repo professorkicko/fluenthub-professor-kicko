@@ -137,10 +137,10 @@ describe('FluentHub — Professor Kicko', () => {
     expect(saved[0].username).toBe('pedro')
     expect(saved[0].password).toMatch(/^pedr\d{4}$/)
 
-    // Teacher opens Trilhas & Aulas and has exclusive access to all 475 lessons
+    // Teacher opens Trilhas & Aulas and has exclusive access to all 490 lessons
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(475\)/i }))
-    expect(screen.getByText(/475 aulas em 18 trilhas/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Acervo Completo \(490\)/i }))
+    expect(screen.getByText(/490 aulas em 18 trilhas/i)).toBeInTheDocument()
 
     const searchInput = screen.getByPlaceholderText(/Buscar por código/i)
     await user.type(searchInput, 'HACCP')
@@ -406,7 +406,7 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(172\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(187\)/i }))
 
     // Teacher sees planning PDFs and switches to Santero's 12 developed lessons
     expect(
@@ -581,7 +581,7 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(172\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(187\)/i }))
     // Andreza is the first student selected by default
     const teacherOpenButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
     await user.click(teacherOpenButtons[24])
@@ -634,7 +634,7 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(172\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(187\)/i }))
     await user.click(screen.getByRole('button', { name: /Dair \(Chocolate\)/i }))
     const teacherOpenButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
     expect(teacherOpenButtons).toHaveLength(32)
@@ -774,7 +774,7 @@ describe('FluentHub — Professor Kicko', () => {
       screen.getByText(/0 PDF\(s\) salvos · 1 módulo\(s\) autocorrigido\(s\)/i),
     ).toBeInTheDocument()
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(172\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(187\)/i }))
     await user.click(screen.getByRole('button', { name: /^Maria/i }))
     expect(
       screen.getByText(/B2 English for Mining & Engineering — Teacher’s Book PRIVATE/i),
@@ -924,11 +924,76 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
 
     await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
-    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(172\)/i }))
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(187\)/i }))
     await user.click(screen.getByRole('button', { name: /^Daniela/i }))
     expect(screen.getByText(/Ciclo 01 — Teacher’s Book/i)).toBeInTheDocument()
     expect(screen.getByText(/Ciclo 01 — Audio Transcripts/i)).toBeInTheDocument()
     expect(screen.getByText(/Ciclo 01 — Assessment Key/i)).toBeInTheDocument()
     expect(screen.getByText(/Guia do Professor \(HTML\)/i)).toBeInTheDocument()
+  })
+
+  it('delivers Paulo Daniel Brito Volumes 1 & 2 (16 lessons, Student PDFs & 16 MP3 players) with strict Teacher Book isolation', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Log in as Paulo
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'paulo')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'pesquisa2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    expect(screen.getByText(/Acesso individual · Paulo Daniel Brito/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(16\)/i }))
+
+    // Verify both Volumes are organized in sequence (Aulas 01–08 & Aulas 09–16)
+    expect(
+      screen.getAllByText(/Volume 1 — Practical Communication \(Aulas 01–08\)/i).length,
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/Volume 2 — Practical Communication \(Aulas 09–16\)/i).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByText(/Aula 01\. Who am I\?/i)).toBeInTheDocument()
+    expect(screen.getByText(/Aula 16\. Tell me about your weekend/i)).toBeInTheDocument()
+
+    // Teacher Books must NEVER appear in Paulo's area
+    expect(screen.queryByText(/Livro do Professor/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Guia do Professor/i)).not.toBeInTheDocument()
+
+    // Open Lesson 01 -> verify Volume 1 Student Book PDF + Paulo_01_Listening.mp3 player
+    const openButtons = screen.getAllByRole('button', { name: /Abrir aula completa/i })
+    expect(openButtons).toHaveLength(16)
+    await user.click(openButtons[0])
+
+    expect(screen.getByLabelText(/Player de áudio Paulo_01_Listening\.mp3/i)).toHaveAttribute(
+      'src',
+      expect.stringContaining('Paulo_01_Listening.mp3'),
+    )
+    expect(screen.getAllByText(/Paulo · Volume 1 — Livro do Aluno/i).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Livro do Professor/i)).not.toBeInTheDocument()
+
+    // Go back and open Lesson 16 -> verify Volume 2 Student Book PDF + Paulo_16_Listening.mp3 player
+    await user.click(screen.getByRole('button', { name: /Voltar para a sequência de aulas/i }))
+    const openButtonsAgain = screen.getAllByRole('button', { name: /Abrir aula completa/i })
+    await user.click(openButtonsAgain[15])
+
+    expect(screen.getByLabelText(/Player de áudio Paulo_16_Listening\.mp3/i)).toHaveAttribute(
+      'src',
+      expect.stringContaining('Paulo_16_Listening.mp3'),
+    )
+    expect(screen.getAllByText(/Paulo · Volume 2 — Livro do Aluno/i).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Livro do Professor/i)).not.toBeInTheDocument()
+
+    // 2) Log out -> log in as Professor Kicko -> teacher CAN access both private Teacher Books
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    await user.click(screen.getAllByRole('button', { name: /Trilhas & Aulas/i })[0])
+    await user.click(screen.getByRole('tab', { name: /Biblioteca Didática \(187\)/i }))
+    await user.click(screen.getByRole('button', { name: /^Paulo Daniel Brito/i }))
+    expect(screen.getByText(/Paulo · Volume 1 — Livro do Professor/i)).toBeInTheDocument()
+    expect(screen.getByText(/Paulo · Volume 2 — Livro do Professor/i)).toBeInTheDocument()
   })
 })

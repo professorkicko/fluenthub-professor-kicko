@@ -125,10 +125,4 @@ export const DIDACTIC_LESSON_AUDIO_OVERRIDES: Record<string, string[]> = {
     'It was a busy day at Green Table, and the team worked smoothly.',
     'Before closing, we completed the inventory check and shift report.',
   ],
-
-  // Paulo — Aula 01 nova (HTML)
-  'lib-paulo-aula-01': [
-    'I am an engineer and a researcher working on applied technology.',
-    'My research focuses on improving efficiency and solving real-world problems.',
-  ],
 }
