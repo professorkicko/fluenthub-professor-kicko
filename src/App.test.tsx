@@ -648,20 +648,26 @@ describe('FluentHub — Professor Kicko', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    // 1) Visitor (not logged in) clicks top Podcast Semanal banner button -> opens immediately with ZERO login prompt and sees all 12 bundled episodes
+    // 1) Visitor (not logged in) clicks top Podcast Semanal banner button -> opens immediately with ZERO login prompt and sees all 14 bundled episodes
     await user.click(screen.getByRole('button', { name: /Ouvir Podcast Semanal/i }))
     expect(
       screen.getByRole('heading', { name: /Podcast Semanal · Professor Kicko/i }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Publicar episódio/i })).not.toBeInTheDocument()
-    expect(screen.getByText('0/12')).toBeInTheDocument()
+    expect(screen.getByText('0/14')).toBeInTheDocument()
     expect(screen.getAllByText(/Once in a blue moon = raramente/i).length).toBeGreaterThan(0)
     expect(
       screen.getAllByText(/Como responder "How are you\?" sem travar/i).length,
     ).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/Travou\? 5 frases para pedir ajuda em inglês sem vergonha/i).length,
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/What time is it\? Dizendo as horas em inglês sem travar/i).length,
+    ).toBeGreaterThan(0)
 
-    // 2) Teacher logs in and publishes a 13th episode via external link
+    // 2) Teacher logs in and publishes a 15th episode via external link
     await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
     await user.click(screen.getByRole('tab', { name: /Sou Professor/i }))
     await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
@@ -673,11 +679,11 @@ describe('FluentHub — Professor Kicko', () => {
 
     await user.type(
       screen.getByLabelText(/Título do episódio/i),
-      'Episódio 13 — Pensando em Inglês',
+      'Episódio 15 — Pensando em Inglês',
     )
     await user.type(
       screen.getByLabelText(/URL direta do áudio/i),
-      'https://example.com/podcast/ep-13.mp3',
+      'https://example.com/podcast/ep-15.mp3',
     )
     await user.type(
       screen.getByLabelText(/Descrição do episódio/i),
@@ -685,15 +691,15 @@ describe('FluentHub — Professor Kicko', () => {
     )
     await user.click(screen.getByRole('button', { name: /Salvar episódio/i }))
 
-    expect(screen.getAllByText('Episódio 13 — Pensando em Inglês').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Episódio 15 — Pensando em Inglês').length).toBeGreaterThan(0)
 
     // 3) Teacher logs out -> visitor still accesses Podcast freely, sees the episode, can mark it listened, and sees NO teacher controls
     await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
-    expect(screen.getAllByText('Episódio 13 — Pensando em Inglês').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Episódio 15 — Pensando em Inglês').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /Publicar episódio/i })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Marcar ouvido/i }))
-    expect(screen.getByText('1/13')).toBeInTheDocument()
+    expect(screen.getByText('1/15')).toBeInTheDocument()
   })
 
   it('delivers Maria Mining & Engineering (B2 & C1) with MP3 listening player, module auto-correction error report, and strict PRIVATE Teacher Book isolation', async () => {

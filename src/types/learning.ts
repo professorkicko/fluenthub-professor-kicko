@@ -31,6 +31,8 @@ export interface PodcastEpisode {
   fileSizeBytes?: number
   mimeType?: string
   highlights?: string[]
+  cta?: string
+  hashtags?: string[]
   transcript?: string
 }
 

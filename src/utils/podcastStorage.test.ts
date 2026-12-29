@@ -39,10 +39,10 @@ describe('podcastStorage helpers', () => {
     expect(buildPodcastWhatsAppUrl(ep)).toMatch(/^https:\/\/wa\.me\/\?text=/)
   })
 
-  it('includes all 12 official podcast episodes in sequence with unique IDs, titles, and MP3 paths', async () => {
+  it('includes all 14 official podcast episodes in sequence with unique IDs, titles, and MP3 paths', async () => {
     const { BUNDLED_PODCAST_EPISODES, resolvePodcastAssetUrl } = await import('../data/podcasts')
 
-    expect(BUNDLED_PODCAST_EPISODES).toHaveLength(12)
+    expect(BUNDLED_PODCAST_EPISODES).toHaveLength(14)
 
     const ids = new Set<string>()
     const numbers = new Set<number>()
@@ -69,6 +69,14 @@ describe('podcastStorage helpers', () => {
       expect(resolvePodcastAssetUrl(ep.assetPath!)).toMatch(/podcast\/.*\.mp3$/)
     }
 
-    expect([...numbers].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    expect([...numbers].sort((a, b) => a - b)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+    ])
+    const ep13 = BUNDLED_PODCAST_EPISODES.find((ep) => ep.episodeNumber === 13)
+    const ep14 = BUNDLED_PODCAST_EPISODES.find((ep) => ep.episodeNumber === 14)
+    expect(ep13?.durationLabel).toBe('06:58')
+    expect(ep13?.hashtags).toContain('#DestravaOIngles')
+    expect(ep14?.durationLabel).toBe('05:53')
+    expect(ep14?.hashtags).toContain('#WhatTimeIsIt')
   })
 })

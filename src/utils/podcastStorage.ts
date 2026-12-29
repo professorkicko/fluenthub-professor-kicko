@@ -94,10 +94,12 @@ export function buildPodcastShareMessage(episode: PodcastEpisode): string {
     `🎧 *Podcast Semanal — Professor Kicko*`,
     `*${epCode} · ${episode.title}*`,
     episode.description ? episode.description : null,
+    episode.cta ? episode.cta : null,
     episode.level !== 'Todos'
       ? `Nível sugerido: CEFR ${episode.level}`
       : 'Aberto para todos os níveis',
     `Ouça gratuitamente no FluentHub: https://professorkicko.github.io/fluenthub-professor-kicko/`,
+    episode.hashtags && episode.hashtags.length > 0 ? episode.hashtags.join(' ') : null,
   ].filter(Boolean)
   return lines.join('\n')
 }
