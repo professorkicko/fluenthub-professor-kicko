@@ -662,6 +662,25 @@ export function PodcastView({
                       ))}
                     </div>
                   )}
+
+                  {activeEpisode.cta && (
+                    <p className="pt-1 text-xs font-semibold text-[var(--color-terracotta-dark)]">
+                      {activeEpisode.cta}
+                    </p>
+                  )}
+
+                  {activeEpisode.hashtags && activeEpisode.hashtags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeEpisode.hashtags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="font-[var(--font-mono)] text-[11px] text-[var(--color-slate-muted)]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
