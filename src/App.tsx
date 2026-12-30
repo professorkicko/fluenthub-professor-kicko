@@ -1,3 +1,4 @@
+import { ExternalLink, Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BookingModal } from './components/BookingModal'
 import { type ActiveClassroomTarget, ClassroomView } from './components/ClassroomView'
@@ -24,6 +25,12 @@ import {
   parseStudentInviteFromLocation,
   saveSession,
 } from './services/authService'
+import {
+  CLOUD_MEET_DEFAULT_KEY,
+  fetchCloudMeetLinks,
+  isCloudMeetSyncConfigured,
+  publishMeetLinkToCloud,
+} from './services/liveMeetSync'
 import type {
   AuthSession,
   BookingDraft,
@@ -32,7 +39,9 @@ import type {
   StudentRecord,
 } from './types/learning'
 import {
+  DEFAULT_MEET_URL_STORAGE_KEY,
   buildStudentRoomSlug,
+  loadDefaultMeetUrl,
   normalizeMeetingUrl,
   resolveEffectiveMeetingUrl,
 } from './utils/classroom'
@@ -259,9 +268,90 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const [cloudMeetLinks, setCloudMeetLinks] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    const handleStorageSync = (event: StorageEvent) => {
+      if (event.key === DEFAULT_MEET_URL_STORAGE_KEY) {
+        updateDefaultMeetUrl(loadDefaultMeetUrl())
+      }
+    }
+    window.addEventListener('storage', handleStorageSync)
+
+    if (!isCloudMeetSyncConfigured()) {
+      return () => window.removeEventListener('storage', handleStorageSync)
+    }
+
+    let cancelled = false
+    const syncFromCloud = async () => {
+      const remote = await fetchCloudMeetLinks()
+      if (!cancelled && remote) {
+        setCloudMeetLinks(remote)
+      }
+    }
+    void syncFromCloud()
+    const intervalId = window.setInterval(() => {
+      void syncFromCloud()
+    }, 15_000)
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncFromCloud()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('storage', handleStorageSync)
+    }
+  }, [updateDefaultMeetUrl])
+
+  const effectiveDefaultMeetUrl = resolveEffectiveMeetingUrl(
+    defaultMeetUrl,
+    cloudMeetLinks[CLOUD_MEET_DEFAULT_KEY],
+  )
+
+  const handleUpdateDefaultMeetUrl = (url: string): string => {
+    const saved = updateDefaultMeetUrl(url)
+    setCloudMeetLinks((prev) => ({ ...prev, [CLOUD_MEET_DEFAULT_KEY]: saved }))
+    void publishMeetLinkToCloud(CLOUD_MEET_DEFAULT_KEY, saved)
+    return saved
+  }
+
+  const handleUpdateStudentMeetUrl = (studentId: string, url: string) => {
+    const normalized = normalizeMeetingUrl(url)
+    updateStudent(studentId, { customMeetingUrl: normalized })
+    setCloudMeetLinks((prev) => ({ ...prev, [studentId]: normalized }))
+    void publishMeetLinkToCloud(studentId, normalized)
+  }
+
+  const handleUpdateGroupMeetUrl = (groupId: string, url: string) => {
+    const normalized = normalizeMeetingUrl(url)
+    updateGroup(groupId, {
+      customMeetingUrl: normalized,
+      provider: normalized ? 'google-meet' : 'jitsi',
+    })
+    setCloudMeetLinks((prev) => ({ ...prev, [groupId]: normalized }))
+    void publishMeetLinkToCloud(groupId, normalized)
+  }
+
+  const activeStudentLiveMeetUrl =
+    session?.role === 'student' && activeStudentRecord
+      ? resolveEffectiveMeetingUrl(
+          cloudMeetLinks[activeStudentRecord.id] || activeStudentRecord.customMeetingUrl,
+          effectiveDefaultMeetUrl,
+        )
+      : ''
+
   const handleOpenStudentLiveRoom = (student: StudentRecord) => {
     const slug = buildStudentRoomSlug(student)
-    const effectiveUrl = resolveEffectiveMeetingUrl(student.customMeetingUrl, defaultMeetUrl)
+    const effectiveUrl = resolveEffectiveMeetingUrl(
+      cloudMeetLinks[student.id] || student.customMeetingUrl,
+      effectiveDefaultMeetUrl,
+    )
     setInitialClassroomTarget({
       id: `room-student-${student.id}`,
       kind: 'student',
@@ -280,7 +370,10 @@ export function App() {
   }
 
   const handleOpenGroupLiveRoom = (group: ClassroomGroup) => {
-    const effectiveUrl = resolveEffectiveMeetingUrl(group.customMeetingUrl, defaultMeetUrl)
+    const effectiveUrl = resolveEffectiveMeetingUrl(
+      cloudMeetLinks[group.id] || group.customMeetingUrl,
+      effectiveDefaultMeetUrl,
+    )
     setInitialClassroomTarget({
       id: `room-group-${group.id}`,
       kind: 'group',
@@ -361,6 +454,50 @@ export function App() {
           completedCount={progress.completedLessonIds.length}
         />
 
+        {/* Instant Live Google Meet Banner for Logged-in Student */}
+        {session?.role === 'student' && activeStudentRecord && activeStudentLiveMeetUrl && (
+          <div
+            role="region"
+            aria-label="Link da aula ao vivo liberado"
+            className="border-b border-[var(--color-forest)]/25 bg-[var(--color-forest)] text-white"
+          >
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2.5 text-xs sm:text-sm">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-[#8ef0c5]" aria-hidden="true" />
+                  AO VIVO
+                </span>
+                <span className="truncate font-medium">
+                  Link do Google Meet liberado pelo Professor Kicko para sua aula:
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  id="student-live-meet-banner-link"
+                  href={activeStudentLiveMeetUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[var(--color-forest)] shadow-xs transition-colors hover:bg-[#e8f6ef]"
+                >
+                  <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                  Entrar no Google Meet agora
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                {activeTab !== 'sala' && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenStudentLiveRoom(activeStudentRecord)}
+                    className="rounded-full border border-white/30 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                  >
+                    Abrir com Quadro e PDFs
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         <main className="flex-1">
           {activeTab === 'inicio' && (
             <LandingView
@@ -430,23 +567,15 @@ export function App() {
               students={students}
               groups={groups}
               materials={materials}
-              defaultMeetUrl={defaultMeetUrl}
+              defaultMeetUrl={effectiveDefaultMeetUrl}
               activeStudentTracks={activeAllowedTracks}
               initialRoomTarget={initialClassroomTarget}
               onRequireLogin={handleOpenLogin}
               onAddGroup={addGroup}
               onRemoveGroup={removeGroup}
-              onUpdateDefaultMeetUrl={updateDefaultMeetUrl}
-              onUpdateStudentMeetingUrl={(studentId, url) =>
-                updateStudent(studentId, { customMeetingUrl: normalizeMeetingUrl(url) })
-              }
-              onUpdateGroupMeetingUrl={(groupId, url) => {
-                const normalized = normalizeMeetingUrl(url)
-                updateGroup(groupId, {
-                  customMeetingUrl: normalized,
-                  provider: normalized ? 'google-meet' : 'jitsi',
-                })
-              }}
+              onUpdateDefaultMeetUrl={handleUpdateDefaultMeetUrl}
+              onUpdateStudentMeetingUrl={handleUpdateStudentMeetUrl}
+              onUpdateGroupMeetingUrl={handleUpdateGroupMeetUrl}
             />
           )}
 
@@ -470,9 +599,12 @@ export function App() {
               isTeacher={session?.role === 'teacher'}
               students={students}
               groups={groups}
+              defaultMeetUrl={effectiveDefaultMeetUrl}
               onRequireTeacherLogin={() => handleOpenLogin('teacher')}
               onAddStudent={addStudent}
               onUpdateStudent={updateStudent}
+              onUpdateDefaultMeetUrl={handleUpdateDefaultMeetUrl}
+              onUpdateStudentMeetingUrl={handleUpdateStudentMeetUrl}
               onRemoveStudent={removeStudent}
               onRegeneratePassword={regeneratePassword}
               onImportStudents={importStudents}
