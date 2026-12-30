@@ -222,12 +222,25 @@ describe('FluentHub — Professor Kicko', () => {
       expect.stringContaining('FluentHub-ProfKicko-Aluno-amanda'),
     )
 
-    // Leave room, switch to Por Turma, and verify group rooms
+    // Leave room, configure Professor Kicko's fixed Google Meet link (using bare code), and verify it applies across rooms
+    await user.click(screen.getByRole('button', { name: /Sair da sala/i }))
+    await user.type(screen.getByLabelText(/Link fixo do Google Meet/i), 'kic-meet-abc')
+    await user.click(screen.getByRole('button', { name: /Salvar link fixo/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(/Link fixo do Google Meet salvo/i)
+
+    // Opening Amanda's room now opens directly in Google Meet mode with the normalized fixed URL
+    await user.click(screen.getAllByRole('button', { name: /Abrir Sala ao Vivo/i })[0])
+    expect(screen.getByRole('link', { name: /Abrir Google Meet agora/i })).toHaveAttribute(
+      'href',
+      'https://meet.google.com/kic-meet-abc',
+    )
+
+    // Leave room, switch to Por Turma, and verify group rooms inherit the fixed Meet link
     await user.click(screen.getByRole('button', { name: /Sair da sala/i }))
     await user.click(screen.getByRole('tab', { name: /Por Turma/i }))
     expect(screen.getByText(/Turma Conversação · Real Life B1/i)).toBeInTheDocument()
 
-    // Logout and login as Amanda: she must see ONLY her own room and her enrolled group
+    // Logout and login as Amanda: she sees ONLY her own room + enrolled group, with direct Google Meet button
     await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
     await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
     await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
@@ -236,6 +249,10 @@ describe('FluentHub — Professor Kicko', () => {
 
     await user.click(screen.getAllByRole('button', { name: /Sala ao Vivo/i })[0])
     expect(screen.getByText(/Aula Particular · Amanda/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Abrir Google Meet Direto/i })).toHaveAttribute(
+      'href',
+      'https://meet.google.com/kic-meet-abc',
+    )
     expect(screen.getByText(/Turma Gastronomia & Viagens/i)).toBeInTheDocument()
     expect(screen.queryByText(/Turma Base Sólida/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Sala Individual · Andreza/i)).not.toBeInTheDocument()
@@ -1001,5 +1018,50 @@ describe('FluentHub — Professor Kicko', () => {
     await user.click(screen.getByRole('button', { name: /^Paulo Daniel Brito/i }))
     expect(screen.getByText(/Paulo · Volume 1 — Livro do Professor/i)).toBeInTheDocument()
     expect(screen.getByText(/Paulo · Volume 2 — Livro do Professor/i)).toBeInTheDocument()
+  })
+
+  it('lets Professor Kicko paste a Google Meet link directly on the Teacher Page and releases it immediately in the student top banner with strict isolation', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // 1) Professor logs in and lands directly on Alunos & Turmas (Teacher Page)
+    await user.click(screen.getByRole('button', { name: /Acesso do Professor/i }))
+    await user.type(screen.getByLabelText(/Senha do professor/i), DEFAULT_TEACHER_PIN)
+    await user.click(screen.getByRole('button', { name: /Entrar como Professor/i }))
+
+    // Select Amanda in the quick Meet release bar on the Teacher Page and paste her Meet link
+    await user.selectOptions(
+      screen.getByLabelText(/Selecionar aluno para liberar link do Google Meet/i),
+      'student-amanda',
+    )
+    await user.type(
+      screen.getByLabelText(/Colar link do Google Meet na página do professor/i),
+      'ama-ndaa-xyz',
+    )
+    await user.click(screen.getByRole('button', { name: /Liberar link agora/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /Link do Google Meet liberado na hora para Amanda/i,
+    )
+
+    // 2) Log out -> Amanda logs in -> sees the instant green Google Meet banner at the top of her page immediately
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'gastro2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    const meetBannerLink = screen.getByRole('link', { name: /Entrar no Google Meet agora/i })
+    expect(meetBannerLink).toHaveAttribute('href', 'https://meet.google.com/ama-ndaa-xyz')
+
+    // 3) Log out -> Andreza logs in -> does NOT see Amanda's exclusive Meet link
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
+    await user.click(screen.getAllByRole('button', { name: /^Entrar$/i })[0])
+    await user.type(screen.getByLabelText(/Login do aluno/i), 'andreza')
+    await user.type(screen.getByLabelText(/Senha do aluno/i), 'reallife2026')
+    await user.click(screen.getByRole('button', { name: /Entrar nas minhas aulas/i }))
+
+    expect(
+      screen.queryByRole('link', { name: /Entrar no Google Meet agora/i }),
+    ).not.toBeInTheDocument()
   })
 })

@@ -1,4 +1,5 @@
 import type { AuthSession, StudentRecord } from '../types/learning'
+import { loadDefaultMeetUrl, resolveEffectiveMeetingUrl } from '../utils/classroom'
 
 export const SESSION_STORAGE_KEY = 'fluenthub_professor_kicko_session_v2'
 export const TEACHER_PIN_STORAGE_KEY = 'fluenthub_professor_kicko_teacher_pin_v1'
@@ -307,6 +308,10 @@ function decodeBase64Url(token: string): string {
 }
 
 export function encodeStudentInviteToken(student: StudentRecord): string {
+  const effectiveMeetUrl = resolveEffectiveMeetingUrl(
+    student.customMeetingUrl,
+    loadDefaultMeetUrl(),
+  )
   const payload: CompactInvitePayload = {
     v: 1,
     id: student.id,
@@ -318,7 +323,7 @@ export function encodeStudentInviteToken(student: StudentRecord): string {
     s: student.status,
     ...(student.statusReason ? { r: student.statusReason } : {}),
     t: student.assignedTrackIds.length > 0 ? student.assignedTrackIds : ['gravado-basico'],
-    ...(student.customMeetingUrl ? { m: student.customMeetingUrl } : {}),
+    ...(effectiveMeetUrl ? { m: effectiveMeetUrl } : {}),
   }
   return encodeBase64Url(JSON.stringify(payload))
 }

@@ -5,9 +5,11 @@ import {
   ClipboardCheck,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
+  Link2,
   Lock,
   MessageCircle,
   PauseCircle,
@@ -34,6 +36,7 @@ import {
   isSupabaseConfigured,
   setTeacherPin,
 } from '../services/authService'
+import { isCloudMeetSyncConfigured } from '../services/liveMeetSync'
 import type {
   BookingDraft,
   ClassroomGroup,
@@ -46,6 +49,11 @@ import {
   type ParsedStudentInput,
   parseChatGptStudents,
 } from '../utils/chatgptImport'
+import {
+  buildClassroomWhatsAppUrl,
+  normalizeMeetingUrl,
+  resolveEffectiveMeetingUrl,
+} from '../utils/classroom'
 import { useWorksheetsContext } from '../utils/worksheetHelpers'
 import { TeacherGroupsPanel } from './TeacherGroupsPanel'
 
@@ -53,9 +61,12 @@ interface StudentsViewProps {
   isTeacher: boolean
   students: StudentRecord[]
   groups: ClassroomGroup[]
+  defaultMeetUrl: string
   onRequireTeacherLogin: () => void
   onAddStudent: (student: ParsedStudentInput) => void
   onUpdateStudent: (id: string, patch: Partial<ParsedStudentInput>) => void
+  onUpdateDefaultMeetUrl: (url: string) => string
+  onUpdateStudentMeetingUrl: (studentId: string, url: string) => void
   onRemoveStudent: (id: string) => void
   onRegeneratePassword: (id: string) => void
   onImportStudents: (incoming: ParsedStudentInput[]) => { added: number; updated: number }
@@ -108,9 +119,12 @@ export function StudentsView({
   isTeacher,
   students,
   groups,
+  defaultMeetUrl,
   onRequireTeacherLogin,
   onAddStudent,
   onUpdateStudent,
+  onUpdateDefaultMeetUrl,
+  onUpdateStudentMeetingUrl,
   onRemoveStudent,
   onRegeneratePassword,
   onImportStudents,
@@ -139,6 +153,14 @@ export function StudentsView({
   const [importFeedback, setImportFeedback] = useState<string | null>(null)
   const [newPinInput, setNewPinInput] = useState('')
   const [pinSaved, setPinSaved] = useState(false)
+  const [quickMeetTarget, setQuickMeetTarget] = useState<string>('ALL')
+  const [quickMeetInput, setQuickMeetInput] = useState<string>(defaultMeetUrl)
+  const [quickMeetFeedback, setQuickMeetFeedback] = useState<{
+    message: string
+    whatsappUrl?: string
+  } | null>(null)
+  const [studentMeetDrafts, setStudentMeetDrafts] = useState<Record<string, string>>({})
+  const [studentMeetFeedbackId, setStudentMeetFeedbackId] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const parsedPreview = useMemo(() => parseChatGptStudents(chatGptPaste), [chatGptPaste])
@@ -362,6 +384,98 @@ export function StudentsView({
     }
   }
 
+  const handleQuickMeetTargetChange = (nextTarget: string) => {
+    setQuickMeetTarget(nextTarget)
+    setQuickMeetFeedback(null)
+    if (nextTarget === 'ALL') {
+      setQuickMeetInput(defaultMeetUrl)
+    } else {
+      const targetStudent = students.find((s) => s.id === nextTarget)
+      setQuickMeetInput(targetStudent?.customMeetingUrl || defaultMeetUrl)
+    }
+  }
+
+  const handleQuickReleaseMeet = (event: React.FormEvent) => {
+    event.preventDefault()
+    const raw = quickMeetInput.trim()
+
+    if (!raw) {
+      if (quickMeetTarget === 'ALL') {
+        onUpdateDefaultMeetUrl('')
+        setQuickMeetFeedback({ message: 'Link fixo geral do Google Meet removido.' })
+      } else {
+        const targetStudent = students.find((s) => s.id === quickMeetTarget)
+        onUpdateStudentMeetingUrl(quickMeetTarget, '')
+        setQuickMeetFeedback({
+          message: `Link exclusivo removido de ${targetStudent?.name ?? 'aluno'}.`,
+        })
+      }
+      return
+    }
+
+    const normalized = normalizeMeetingUrl(raw)
+    if (!normalized) {
+      setQuickMeetFeedback({
+        message:
+          'Link inválido. Cole um endereço do Google Meet (ex.: https://meet.google.com/abc-defg-hij) ou apenas o código abc-defg-hij.',
+      })
+      return
+    }
+
+    setQuickMeetInput(normalized)
+    if (quickMeetTarget === 'ALL') {
+      onUpdateDefaultMeetUrl(normalized)
+      setQuickMeetFeedback({
+        message:
+          'Link do Google Meet liberado agora para TODOS os alunos! Assim que entrarem no portal, já verão o botão "Entrar no Google Meet agora" no topo da tela.',
+        whatsappUrl: buildClassroomWhatsAppUrl({
+          roomTitle: 'Sala Fixa · Professor Kicko',
+          meetingUrl: normalized,
+        }),
+      })
+    } else {
+      const targetStudent = students.find((s) => s.id === quickMeetTarget)
+      onUpdateStudentMeetingUrl(quickMeetTarget, normalized)
+      setStudentMeetDrafts((prev) => ({ ...prev, [quickMeetTarget]: normalized }))
+      setQuickMeetFeedback({
+        message: `Link do Google Meet liberado na hora para ${targetStudent?.name ?? 'o aluno'}! O botão "Entrar no Google Meet agora" já aparece no topo da área de ${targetStudent?.name ?? 'aluno'}.`,
+        whatsappUrl: buildClassroomWhatsAppUrl({
+          roomTitle: `Aula Particular · ${targetStudent?.name ?? 'Aluno'}`,
+          meetingUrl: normalized,
+          schedule: targetStudent?.nextClass,
+        }),
+      })
+    }
+  }
+
+  const handleInlineStudentMeetSave = (student: StudentRecord) => {
+    const draft = (studentMeetDrafts[student.id] ?? student.customMeetingUrl ?? '').trim()
+    if (!draft) {
+      onUpdateStudentMeetingUrl(student.id, '')
+      setStudentMeetDrafts((prev) => ({ ...prev, [student.id]: '' }))
+      setStudentMeetFeedbackId(student.id)
+      window.setTimeout(
+        () => setStudentMeetFeedbackId((curr) => (curr === student.id ? null : curr)),
+        2500,
+      )
+      return
+    }
+    const normalized = normalizeMeetingUrl(draft)
+    if (!normalized) {
+      setImportFeedback(
+        `Link inválido para ${student.name}. Use https://meet.google.com/abc-defg-hij ou o código abc-defg-hij.`,
+      )
+      return
+    }
+    onUpdateStudentMeetingUrl(student.id, normalized)
+    setStudentMeetDrafts((prev) => ({ ...prev, [student.id]: normalized }))
+    setStudentMeetFeedbackId(student.id)
+    window.setTimeout(
+      () => setStudentMeetFeedbackId((curr) => (curr === student.id ? null : curr)),
+      3000,
+    )
+  }
+
   return (
     <section className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
       {/* Header */}
@@ -452,6 +566,100 @@ export function StudentsView({
           </button>
         </div>
       </div>
+
+      {/* Quick Live Google Meet Link Publisher on Teacher Page */}
+      <form
+        onSubmit={handleQuickReleaseMeet}
+        className="editorial-card mt-6 rounded-3xl border border-[var(--color-forest)]/30 bg-[var(--color-forest-soft)]/35 p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-forest)] px-3 py-1 text-xs font-semibold text-white">
+                <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                Liberar Link do Google Meet na Hora
+              </span>
+              <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-[var(--font-mono)] text-[11px] font-medium text-[var(--color-forest)]">
+                {isCloudMeetSyncConfigured()
+                  ? 'Nuvem ativa · atualização automática em qualquer celular'
+                  : 'Portal local · libera na hora no site + botão WhatsApp'}
+              </span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--color-slate-muted)]">
+              Escolha o aluno (ou <strong>Todos os alunos</strong>), cole o link do Google Meet e
+              clique em <strong>Liberar link agora</strong>. O botão{' '}
+              <strong>“Entrar no Google Meet agora”</strong> aparece automaticamente no topo da tela
+              do aluno.
+            </p>
+          </div>
+
+          <a
+            href="https://meet.google.com/new"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-forest)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--color-forest)] hover:bg-[var(--color-forest)] hover:text-white"
+          >
+            Criar link no Google Meet
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
+
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-12">
+          <select
+            id="teacher-quick-meet-target"
+            aria-label="Selecionar aluno para liberar link do Google Meet"
+            value={quickMeetTarget}
+            onChange={(event) => handleQuickMeetTargetChange(event.target.value)}
+            className="rounded-xl border border-[var(--color-hairline-strong)] bg-white px-3.5 py-2.5 text-xs font-semibold text-[var(--color-ink)] outline-none focus:border-[var(--color-forest)] sm:col-span-4"
+          >
+            <option value="ALL">Todos os alunos (Link Fixo Geral)</option>
+            {students.map((student) => (
+              <option key={student.id} value={student.id}>
+                {student.name} (@{student.username})
+              </option>
+            ))}
+          </select>
+
+          <input
+            id="teacher-quick-meet-input"
+            type="text"
+            aria-label="Colar link do Google Meet na página do professor"
+            value={quickMeetInput}
+            onChange={(event) => setQuickMeetInput(event.target.value)}
+            placeholder="https://meet.google.com/abc-defg-hij (ou só abc-defg-hij)"
+            className="rounded-xl border border-[var(--color-hairline-strong)] bg-white px-3.5 py-2.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-forest)] sm:col-span-5"
+          />
+
+          <button
+            id="teacher-quick-meet-submit"
+            type="submit"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--color-forest)] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#144a3a] sm:col-span-3"
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            Liberar link agora
+          </button>
+        </div>
+
+        {quickMeetFeedback && (
+          <div
+            role="status"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-[var(--color-forest)]"
+          >
+            <span>{quickMeetFeedback.message}</span>
+            {quickMeetFeedback.whatsappUrl && (
+              <a
+                href={quickMeetFeedback.whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--color-forest)] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#144a3a]"
+              >
+                <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                Avisar no WhatsApp
+              </a>
+            )}
+          </div>
+        )}
+      </form>
 
       {/* Main Switcher: Alunos vs Turmas & Condições */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
@@ -1146,6 +1354,69 @@ export function StudentsView({
                           </button>
                         </div>
                       </div>
+
+                      {/* Direct Per-Student Google Meet Instant Release */}
+                      {(() => {
+                        const ownMeetUrl = normalizeMeetingUrl(student.customMeetingUrl)
+                        const effectiveMeetUrl = resolveEffectiveMeetingUrl(
+                          student.customMeetingUrl,
+                          defaultMeetUrl,
+                        )
+                        const draftValue =
+                          studentMeetDrafts[student.id] !== undefined
+                            ? studentMeetDrafts[student.id]
+                            : (student.customMeetingUrl ?? '')
+                        return (
+                          <div className="space-y-1.5 border-t border-[var(--color-hairline)] pt-2">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                              <span className="inline-flex items-center gap-1 font-semibold text-[var(--color-ink)]">
+                                <Link2
+                                  className="h-3 w-3 text-[var(--color-forest)]"
+                                  aria-hidden="true"
+                                />
+                                Link Google Meet (libera na hora)
+                              </span>
+                              {effectiveMeetUrl && (
+                                <a
+                                  href={effectiveMeetUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 font-[var(--font-mono)] text-[10px] font-semibold text-[var(--color-forest)] hover:underline"
+                                >
+                                  {ownMeetUrl ? 'Exclusivo ativo' : 'Fixo geral ativo'}
+                                  <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                                </a>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                aria-label={`Link Google Meet na página do professor para ${student.name}`}
+                                value={draftValue}
+                                onChange={(event) =>
+                                  setStudentMeetDrafts((prev) => ({
+                                    ...prev,
+                                    [student.id]: event.target.value,
+                                  }))
+                                }
+                                placeholder={
+                                  defaultMeetUrl
+                                    ? `Usando fixo (${defaultMeetUrl})`
+                                    : 'https://meet.google.com/abc-defg-hij'
+                                }
+                                className="min-w-0 flex-1 rounded-lg border border-[var(--color-hairline-strong)] bg-white px-2.5 py-1 text-[11px] text-[var(--color-ink)] outline-none focus:border-[var(--color-forest)]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleInlineStudentMeetSave(student)}
+                                className="shrink-0 rounded-full bg-[var(--color-forest)] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#144a3a]"
+                              >
+                                {studentMeetFeedbackId === student.id ? 'Liberado!' : 'Liberar'}
+                              </button>
+                            </div>
+                          </div>
+                        )
+                      })()}
                     </div>
 
                     {/* Assigned Tracks Badges */}

@@ -1,5 +1,22 @@
 import type { ClassroomProvider, StudentRecord } from '../types/learning'
 
+export const DEFAULT_MEET_URL_STORAGE_KEY = 'fluenthub_professor_kicko_default_meet_url_v1'
+
+/**
+ * Link fixo padrão do Google Meet do Professor Kicko gravado no build (opcional).
+ * Se configurado (via VITE_DEFAULT_MEET_URL ou constante abaixo), vale para todos
+ * os alunos em qualquer dispositivo automaticamente.
+ */
+export const DEFAULT_FIXED_MEET_URL = (import.meta.env.VITE_DEFAULT_MEET_URL ?? '').trim()
+
+/**
+ * Servidor Jitsi público sem bloqueio X-Frame-Options: SAMEORIGIN e sem login obrigatório
+ * de moderador (usado apenas como vídeo integrado alternativo quando não há Google Meet).
+ */
+export const JITSI_EMBED_HOST = 'https://jitsi.member.fsf.org'
+
+const GOOGLE_MEET_CODE_REGEX = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/i
+
 export function slugifyRoomPart(value: string): string {
   return value
     .normalize('NFD')
@@ -19,6 +36,73 @@ export function buildGroupRoomSlug(groupName: string): string {
   return `FluentHub-ProfKicko-Turma-${safeGroup}`
 }
 
+/**
+ * Normaliza links colados pelo professor:
+ * - "https://meet.google.com/abc-defg-hij" -> mantém
+ * - "meet.google.com/abc-defg-hij" -> "https://meet.google.com/abc-defg-hij"
+ * - "abc-defg-hij" -> "https://meet.google.com/abc-defg-hij"
+ */
+export function normalizeMeetingUrl(raw?: string): string {
+  const trimmed = (raw ?? '').trim()
+  if (!trimmed) return ''
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed
+  }
+
+  if (GOOGLE_MEET_CODE_REGEX.test(trimmed)) {
+    return `https://meet.google.com/${trimmed.toLowerCase()}`
+  }
+
+  if (/^(?:meet\.google\.com|zoom\.us|us\d+web\.zoom\.us|teams\.microsoft\.com)\//i.test(trimmed)) {
+    return `https://${trimmed}`
+  }
+
+  return ''
+}
+
+export function isValidHttpUrl(url?: string): boolean {
+  return Boolean(normalizeMeetingUrl(url))
+}
+
+export function loadDefaultMeetUrl(): string {
+  if (typeof window === 'undefined') {
+    return normalizeMeetingUrl(DEFAULT_FIXED_MEET_URL)
+  }
+  try {
+    const stored = window.localStorage.getItem(DEFAULT_MEET_URL_STORAGE_KEY)
+    if (stored !== null) {
+      return normalizeMeetingUrl(stored)
+    }
+  } catch {
+    // Ignore storage errors gracefully
+  }
+  return normalizeMeetingUrl(DEFAULT_FIXED_MEET_URL)
+}
+
+export function saveDefaultMeetUrl(url: string): string {
+  const normalized = normalizeMeetingUrl(url)
+  if (typeof window !== 'undefined') {
+    try {
+      if (normalized) {
+        window.localStorage.setItem(DEFAULT_MEET_URL_STORAGE_KEY, normalized)
+      } else {
+        window.localStorage.removeItem(DEFAULT_MEET_URL_STORAGE_KEY)
+      }
+    } catch {
+      // Ignore storage errors gracefully
+    }
+  }
+  return normalized
+}
+
+export function resolveEffectiveMeetingUrl(
+  customMeetingUrl?: string,
+  defaultMeetUrl?: string,
+): string {
+  return normalizeMeetingUrl(customMeetingUrl) || normalizeMeetingUrl(defaultMeetUrl)
+}
+
 export function buildJitsiEmbedUrl(roomSlug: string, displayName: string): string {
   const encodedRoom = encodeURIComponent(roomSlug)
   const encodedName = encodeURIComponent(displayName.trim() || 'Participante')
@@ -32,26 +116,23 @@ export function buildJitsiEmbedUrl(roomSlug: string, displayName: string): strin
     'interfaceConfig.SHOW_WATERMARK_FOR_GUESTS=false',
   ].join('&')
 
-  return `https://meet.jit.si/${encodedRoom}#${hashParams}`
+  return `${JITSI_EMBED_HOST}/${encodedRoom}#${hashParams}`
 }
 
 export function buildExternalMeetingUrl(
   roomSlug: string,
   provider: ClassroomProvider,
   customMeetingUrl?: string,
+  defaultMeetUrl?: string,
 ): string {
-  const trimmed = (customMeetingUrl ?? '').trim()
-  if (provider === 'google-meet' && /^https?:\/\//i.test(trimmed)) {
-    return trimmed
+  const effectiveCustom = resolveEffectiveMeetingUrl(customMeetingUrl, defaultMeetUrl)
+  if (effectiveCustom && provider !== 'jitsi') {
+    return effectiveCustom
   }
-  if (/^https?:\/\//i.test(trimmed) && provider !== 'jitsi') {
-    return trimmed
+  if (provider === 'google-meet' && effectiveCustom) {
+    return effectiveCustom
   }
-  return `https://meet.jit.si/${encodeURIComponent(roomSlug)}`
-}
-
-export function isValidHttpUrl(url?: string): boolean {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()))
+  return `${JITSI_EMBED_HOST}/${encodeURIComponent(roomSlug)}`
 }
 
 export function buildClassroomInviteMessage(params: {
@@ -70,4 +151,12 @@ export function buildClassroomInviteMessage(params: {
   lines.push(`• Link da videochamada: ${params.meetingUrl}`)
   lines.push('', 'Você também pode entrar direto pela aba "Sala ao Vivo" com seu login e senha.')
   return lines.join('\n')
+}
+
+export function buildClassroomWhatsAppUrl(params: {
+  roomTitle: string
+  meetingUrl: string
+  schedule?: string
+}): string {
+  return `https://wa.me/?text=${encodeURIComponent(buildClassroomInviteMessage(params))}`
 }

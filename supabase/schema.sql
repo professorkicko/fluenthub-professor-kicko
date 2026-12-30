@@ -132,3 +132,21 @@ create policy "Teacher can view and grade all worksheet submissions"
       where p.id = auth.uid() and p.role = 'teacher'
     )
   );
+
+-- Real-time Live Google Meet Links (per student, per group, or 'default' fixed room)
+create table if not exists public.live_meeting_links (
+  target_key text primary key,
+  meeting_url text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.live_meeting_links enable row level security;
+
+create policy "Anyone with portal access can read live meeting links"
+  on public.live_meeting_links for select
+  using (true);
+
+create policy "Portal can upsert live meeting links"
+  on public.live_meeting_links for all
+  using (true)
+  with check (true);
