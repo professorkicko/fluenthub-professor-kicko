@@ -31,7 +31,11 @@ import type {
   NavigationTab,
   StudentRecord,
 } from './types/learning'
-import { buildStudentRoomSlug, isValidHttpUrl } from './utils/classroom'
+import {
+  buildStudentRoomSlug,
+  normalizeMeetingUrl,
+  resolveEffectiveMeetingUrl,
+} from './utils/classroom'
 
 function stripAccessTokenFromUrl(): void {
   if (typeof window === 'undefined') return
@@ -66,7 +70,8 @@ export function App() {
     syncInvitedStudent,
   } = useStudents()
 
-  const { groups, addGroup, updateGroup, removeGroup } = useClassrooms()
+  const { groups, defaultMeetUrl, updateDefaultMeetUrl, addGroup, updateGroup, removeGroup } =
+    useClassrooms()
   const { materials, addMaterial, removeMaterial } = useMaterials()
   const {
     episodes: podcastEpisodes,
@@ -256,15 +261,15 @@ export function App() {
 
   const handleOpenStudentLiveRoom = (student: StudentRecord) => {
     const slug = buildStudentRoomSlug(student)
-    const hasCustom = isValidHttpUrl(student.customMeetingUrl)
+    const effectiveUrl = resolveEffectiveMeetingUrl(student.customMeetingUrl, defaultMeetUrl)
     setInitialClassroomTarget({
       id: `room-student-${student.id}`,
       kind: 'student',
       title: `Sala Individual · ${student.name}`,
       subtitle: `${student.level} · ${student.goal}`,
       roomSlug: slug,
-      provider: hasCustom ? 'google-meet' : 'jitsi',
-      customMeetingUrl: student.customMeetingUrl ?? '',
+      provider: effectiveUrl ? 'google-meet' : 'jitsi',
+      customMeetingUrl: effectiveUrl,
       trackIds: student.assignedTrackIds,
       studentId: student.id,
       schedule: student.nextClass,
@@ -275,16 +280,18 @@ export function App() {
   }
 
   const handleOpenGroupLiveRoom = (group: ClassroomGroup) => {
+    const effectiveUrl = resolveEffectiveMeetingUrl(group.customMeetingUrl, defaultMeetUrl)
     setInitialClassroomTarget({
       id: `room-group-${group.id}`,
       kind: 'group',
       title: group.name,
       subtitle: `Turma ${group.level} · ${group.schedule}`,
       roomSlug: group.roomSlug,
-      provider: group.provider,
-      customMeetingUrl: group.customMeetingUrl ?? '',
+      provider: effectiveUrl ? 'google-meet' : group.provider,
+      customMeetingUrl: effectiveUrl,
       trackIds: [group.trackId],
       studentIds: group.studentIds,
+      groupId: group.id,
       schedule: group.schedule,
     })
     setClassroomViewKey((prev) => prev + 1)
@@ -423,14 +430,23 @@ export function App() {
               students={students}
               groups={groups}
               materials={materials}
+              defaultMeetUrl={defaultMeetUrl}
               activeStudentTracks={activeAllowedTracks}
               initialRoomTarget={initialClassroomTarget}
               onRequireLogin={handleOpenLogin}
               onAddGroup={addGroup}
               onRemoveGroup={removeGroup}
+              onUpdateDefaultMeetUrl={updateDefaultMeetUrl}
               onUpdateStudentMeetingUrl={(studentId, url) =>
-                updateStudent(studentId, { customMeetingUrl: url })
+                updateStudent(studentId, { customMeetingUrl: normalizeMeetingUrl(url) })
               }
+              onUpdateGroupMeetingUrl={(groupId, url) => {
+                const normalized = normalizeMeetingUrl(url)
+                updateGroup(groupId, {
+                  customMeetingUrl: normalized,
+                  provider: normalized ? 'google-meet' : 'jitsi',
+                })
+              }}
             />
           )}
 

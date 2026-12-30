@@ -222,12 +222,25 @@ describe('FluentHub — Professor Kicko', () => {
       expect.stringContaining('FluentHub-ProfKicko-Aluno-amanda'),
     )
 
-    // Leave room, switch to Por Turma, and verify group rooms
+    // Leave room, configure Professor Kicko's fixed Google Meet link (using bare code), and verify it applies across rooms
+    await user.click(screen.getByRole('button', { name: /Sair da sala/i }))
+    await user.type(screen.getByLabelText(/Link fixo do Google Meet/i), 'kic-meet-abc')
+    await user.click(screen.getByRole('button', { name: /Salvar link fixo/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(/Link fixo do Google Meet salvo/i)
+
+    // Opening Amanda's room now opens directly in Google Meet mode with the normalized fixed URL
+    await user.click(screen.getAllByRole('button', { name: /Abrir Sala ao Vivo/i })[0])
+    expect(screen.getByRole('link', { name: /Abrir Google Meet agora/i })).toHaveAttribute(
+      'href',
+      'https://meet.google.com/kic-meet-abc',
+    )
+
+    // Leave room, switch to Por Turma, and verify group rooms inherit the fixed Meet link
     await user.click(screen.getByRole('button', { name: /Sair da sala/i }))
     await user.click(screen.getByRole('tab', { name: /Por Turma/i }))
     expect(screen.getByText(/Turma Conversação · Real Life B1/i)).toBeInTheDocument()
 
-    // Logout and login as Amanda: she must see ONLY her own room and her enrolled group
+    // Logout and login as Amanda: she sees ONLY her own room + enrolled group, with direct Google Meet button
     await user.click(screen.getByRole('button', { name: /Sair da conta/i }))
     await user.click(screen.getByRole('button', { name: /Já é aluno\? Entrar com login e senha/i }))
     await user.type(screen.getByLabelText(/Login do aluno/i), 'amanda')
@@ -236,6 +249,10 @@ describe('FluentHub — Professor Kicko', () => {
 
     await user.click(screen.getAllByRole('button', { name: /Sala ao Vivo/i })[0])
     expect(screen.getByText(/Aula Particular · Amanda/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Abrir Google Meet Direto/i })).toHaveAttribute(
+      'href',
+      'https://meet.google.com/kic-meet-abc',
+    )
     expect(screen.getByText(/Turma Gastronomia & Viagens/i)).toBeInTheDocument()
     expect(screen.queryByText(/Turma Base Sólida/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Sala Individual · Andreza/i)).not.toBeInTheDocument()

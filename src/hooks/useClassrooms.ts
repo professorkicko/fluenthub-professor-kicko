@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ClassroomGroup } from '../types/learning'
-import { buildGroupRoomSlug } from '../utils/classroom'
+import {
+  buildGroupRoomSlug,
+  loadDefaultMeetUrl,
+  normalizeMeetingUrl,
+  saveDefaultMeetUrl,
+} from '../utils/classroom'
 
 export const CLASSROOMS_STORAGE_KEY = 'fluenthub_professor_kicko_classrooms_v1'
 export const CLASSROOM_NOTES_PREFIX = 'fluenthub_professor_kicko_room_notes_'
@@ -71,7 +76,7 @@ function hydrateGroup(raw: Partial<ClassroomGroup>): ClassroomGroup {
     trackId: raw.trackId || 'gravado-basico',
     roomSlug: raw.roomSlug || buildGroupRoomSlug(name),
     provider: raw.provider || 'jitsi',
-    customMeetingUrl: raw.customMeetingUrl || '',
+    customMeetingUrl: normalizeMeetingUrl(raw.customMeetingUrl),
   }
 }
 
@@ -93,6 +98,7 @@ export type CreateClassroomGroupInput = Omit<ClassroomGroup, 'id' | 'roomSlug'>
 
 export function useClassrooms() {
   const [groups, setGroups] = useState<ClassroomGroup[]>(() => loadGroups())
+  const [defaultMeetUrl, setDefaultMeetUrl] = useState<string>(() => loadDefaultMeetUrl())
 
   useEffect(() => {
     try {
@@ -102,9 +108,18 @@ export function useClassrooms() {
     }
   }, [groups])
 
+  const updateDefaultMeetUrl = useCallback((url: string) => {
+    const normalized = saveDefaultMeetUrl(url)
+    setDefaultMeetUrl(normalized)
+    return normalized
+  }, [])
+
   const addGroup = useCallback((input: CreateClassroomGroupInput) => {
+    const normalizedUrl = normalizeMeetingUrl(input.customMeetingUrl)
     const group: ClassroomGroup = {
       ...input,
+      provider: normalizedUrl ? 'google-meet' : input.provider,
+      customMeetingUrl: normalizedUrl,
       id: createGroupId(),
       roomSlug: buildGroupRoomSlug(input.name),
     }
@@ -113,7 +128,19 @@ export function useClassrooms() {
   }, [])
 
   const updateGroup = useCallback((id: string, patch: Partial<CreateClassroomGroupInput>) => {
-    setGroups((prev) => prev.map((group) => (group.id === id ? { ...group, ...patch } : group)))
+    setGroups((prev) =>
+      prev.map((group) => {
+        if (group.id !== id) return group
+        const nextUrl =
+          patch.customMeetingUrl !== undefined
+            ? normalizeMeetingUrl(patch.customMeetingUrl)
+            : group.customMeetingUrl
+        const nextProvider =
+          patch.provider ??
+          (patch.customMeetingUrl !== undefined && nextUrl ? 'google-meet' : group.provider)
+        return { ...group, ...patch, customMeetingUrl: nextUrl, provider: nextProvider }
+      }),
+    )
   }, [])
 
   const removeGroup = useCallback((id: string) => {
@@ -122,6 +149,8 @@ export function useClassrooms() {
 
   return {
     groups,
+    defaultMeetUrl,
+    updateDefaultMeetUrl,
     addGroup,
     updateGroup,
     removeGroup,
